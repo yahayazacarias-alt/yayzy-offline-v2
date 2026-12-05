@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07090f">
+<title>yayzy offline</title>
+<style>
+:root{--bg:#07090f;--bg2:#0d111c;--card:#121726;--card2:#192033;--line:#252e45;--text:#f8fafc;--muted:#8d99ae;--accent:#ff1744;--accent2:#ff4d6d;--gold:#f5b942;--green:#10b981}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;min-height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+button,input{font:inherit;outline:0}
+button{border:0;cursor:pointer;transition:transform .12s,opacity .15s}
+button:active{transform:scale(.96)}
+.hidden{display:none!important}
+.auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 18% 0%,rgba(255,23,68,.22),transparent 48%),radial-gradient(circle at 90% 100%,rgba(245,185,66,.12),transparent 45%),var(--bg)}
+.auth-card{width:100%;max-width:410px;background:rgba(18,23,38,.95);border:1px solid var(--line);border-radius:22px;padding:24px 20px;box-shadow:0 25px 60px rgba(0,0,0,.7)}
+.brand-hero{text-align:center;margin-bottom:16px}
+.brand-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;background:rgba(255,23,68,.14);border:1px solid rgba(255,23,68,.35);color:#ff6b81;font-size:10px;font-weight:800;letter-spacing:1.2px;margin-bottom:10px}
+.brand-title{font-size:30px;font-weight:900;letter-spacing:-.8px;line-height:1}.brand-title span{color:var(--accent)}
+.brand-sub{font-size:12px;color:var(--muted);margin-top:6px}
+.dev-box{display:flex;align-items:center;justify-content:space-between;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.35);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.dev-box small{display:block;font-size:10px;color:#34d399;font-weight:800;letter-spacing:.6px}
+.dev-box b{font-family:monospace;font-size:15px;color:#fff;letter-spacing:1.2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg2);padding:5px;border-radius:14px;border:1px solid var(--line);margin-bottom:16px}
+.tab-btn{padding:10px;border-radius:10px;background:transparent;color:var(--muted);font-weight:800;font-size:13px}
+.tab-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.tab-btn.gold-active{background:linear-gradient(135deg,#f5b942,#e09f1f);color:#111}
+.field-label{display:block;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;margin-bottom:6px;text-transform:uppercase}
+.input{width:100%;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--bg2);color:#fff;padding:0 14px;font-size:14px;font-weight:600}
+.input:focus{border-color:var(--accent)}
+.input.key-input{text-align:center;letter-spacing:1.1px;text-transform:uppercase;font-family:monospace;font-size:13px}
+.btn{width:100%;height:46px;border-radius:13px;font-weight:800;font-size:14px;margin-top:11px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-accent{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-gold{background:linear-gradient(135deg,#f5b942,#dfa022);color:#111}
+.btn-green{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+.btn-danger{background:rgba(255,23,68,.16);color:#ff6b81;border:1px solid rgba(255,23,68,.45)}
+.btn-ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.auth-err{color:#ff6b81;font-size:12px;text-align:center;margin-top:10px;font-weight:700}
+.buy-box{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.buy-title{font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px;text-align:center}
+.pay-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px}
+.pay-name{font-size:11px;color:var(--muted)}.pay-num{font-size:16px;font-weight:900;color:#fff;letter-spacing:.8px}
+.copy-mini{padding:6px 10px;border-radius:8px;background:var(--card2);color:var(--gold);border:1px solid rgba(245,185,66,.35);font-size:11px;font-weight:800}
+.cancel-mini{padding:6px 10px;border-radius:8px;background:rgba(255,23,68,.16);color:#ff6b81;border:1px solid rgba(255,23,68,.45);font-size:11px;font-weight:800}
+.header{position:sticky;top:0;z-index:100;background:rgba(7,9,15,.94);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.header-inner{max-width:1300px;margin:auto;padding:12px 15px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.logo{font-size:20px;font-weight:900;letter-spacing:-.5px;display:flex;align-items:center;gap:7px}.logo span{color:var(--accent)}
+.license-pill{font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.35)}
+.license-pill.warn{background:rgba(255,23,68,.18);color:#ff6b81;border-color:rgba(255,23,68,.45)}
+.license-pill.owner{background:rgba(245,185,66,.16);color:var(--gold);border-color:rgba(245,185,66,.45)}
+.top-actions{display:flex;gap:6px;align-items:center}
+.btn-chip{padding:7px 10px;border-radius:10px;background:var(--card2);color:#fff;border:1px solid var(--line);font-size:11px;font-weight:800}
+.btn-chip.gold{background:linear-gradient(135deg,#f5b942,#dfa022);color:#111;border:0}
+.btn-chip.red{background:rgba(255,23,68,.18);color:#ff6b81;border-color:rgba(255,23,68,.4)}
+.search-wrap{position:relative}.search{width:100%;height:44px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:#fff;padding:0 40px 0 38px;font-size:14px}.search:focus{border-color:var(--accent)}
+.search-ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px}
+.clear-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:9px;background:transparent;color:var(--muted);font-size:18px;display:none}
+.container{max-width:1300px;margin:auto;padding:16px 15px 40px}
+.hero-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:linear-gradient(135deg,rgba(255,23,68,.15),rgba(18,23,38,.95));border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:18px}
+.hero-strip h2{font-size:15px;font-weight:900}.hero-strip p{font-size:11px;color:var(--muted);margin-top:2px}
+.count{font-size:11px;color:var(--muted);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.channel{cursor:pointer;min-width:0}
+.poster{width:100%;aspect-ratio:16/10;background:var(--card);border-radius:12px;overflow:hidden;position:relative;border:1px solid var(--line)}
+.poster img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}.poster img.loaded{opacity:1}
+.poster-badge{position:absolute;top:7px;left:7px;z-index:2;padding:3px 7px;border-radius:6px;background:rgba(7,9,15,.8);font-size:8px;font-weight:900;display:flex;align-items:center;gap:4px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.channel-title{margin-top:7px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading{text-align:center;padding:28px;color:var(--muted);font-size:12px}
+.spinner{width:26px;height:26px;border:3px solid #262f45;border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite;margin:0 auto 10px}
+.empty{grid-column:1/-1;text-align:center;padding:50px 15px;color:var(--muted);font-size:13px}
+.modal{position:fixed;inset:0;z-index:900;background:rgba(4,6,11,.92);display:none;align-items:center;justify-content:center;padding:12px}.modal.active{display:flex}
+.modal-box{width:100%;max-width:490px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;max-height:92vh;overflow-y:auto}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.modal-head h3{font-size:16px;font-weight:900;color:var(--gold)}
+.close-ic{width:34px;height:34px;border-radius:50%;background:var(--card2);color:#fff;border:1px solid var(--line);font-size:18px;font-weight:800}
+.plan-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.plan-btn{padding:9px 4px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:800}
+.plan-btn.active{background:rgba(245,185,66,.18);border-color:var(--gold);color:var(--gold)}
+.input-row{display:flex;gap:6px;margin-bottom:10px}.input-row .input{flex:1}
+.key-ticket{margin-top:12px;background:linear-gradient(135deg,#1b1710,#121726);border:1px dashed var(--gold);border-radius:14px;padding:12px;text-align:center}
+.key-code{font-family:monospace;font-size:15px;font-weight:900;letter-spacing:1px;color:var(--gold);margin:6px 0;word-break:break-all}
+.ticket-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.ticket-actions button{margin-top:0;height:38px;font-size:12px}
+.key-history{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.key-item{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px;margin-top:8px}
+.key-item-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.key-item code{font-size:11px;color:#fff;font-weight:800;word-break:break-all}
+.key-item small{font-size:10px;color:var(--muted);display:block;margin-top:3px}
+.key-item-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.st-tag{font-size:9px;font-weight:900;padding:2px 6px;border-radius:5px}.st-ok{background:rgba(16,185,129,.18);color:#34d399}.st-bad{background:rgba(255,23,68,.2);color:#ff6b81}
+.gh-box{margin-top:12px;padding:10px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:3000;background:#1a2235;border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:12px;font-weight:700;transition:.25s;max-width:92%;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr);gap:14px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:350px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<section id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="brand-hero">
+      <div class="brand-pill">● ACESSO EXCLUSIVO</div>
+      <div class="brand-title">yayzy <span>offline</span></div>
+      <div class="brand-sub">Canais ao vivo • Chave individual por aparelho</div>
+    </div>
+    <div class="dev-box">
+      <div><small>ID DESTE APARELHO (1 CHAVE = 1 PESSOA)</small><b id="myDevId">MZ-0000-0000</b></div>
+      <button class="copy-mini" onclick="copyMyDevId()">Copiar ID</button>
+    </div>
+    <div class="tabs">
+      <button id="tabKey" class="tab-btn active" onclick="switchTab('key')">Ativar Chave</button>
+      <button id="tabOwner" class="tab-btn" onclick="switchTab('owner')">Modo Dono</button>
+    </div>
+    <div id="formKey">
+      <label class="field-label">Chave de Ativação</label>
+      <input id="keyInput" class="input key-input" type="text" placeholder="Y3-01D-XXXXXX-XXX-XXXXXXXX" autocomplete="off">
+      <button class="btn btn-accent" onclick="activateKey()">Desbloquear yayzy offline</button>
+      <div class="buy-box">
+        <div class="buy-title">Comprar Chave de Acesso</div>
+        <div class="pay-row">
+          <div><div class="pay-name">e-Mola (Movitel)</div><div class="pay-num">870563591</div></div>
+          <button class="copy-mini" onclick="copyText('870563591','e-Mola copiado!')">Copiar</button>
+        </div>
+        <div class="pay-row">
+          <div><div class="pay-name">M-Pesa (Vodacom)</div><div class="pay-num">851587322</div></div>
+          <button class="copy-mini" onclick="copyText('851587322','M-Pesa copiado!')">Copiar</button>
+        </div>
+        <button class="btn btn-green" onclick="buyOnWhatsApp()">Pedir Chave no WhatsApp</button>
+      </div>
+    </div>
+    <div id="formOwner" class="hidden">
+      <label class="field-label">Palavra-passe do Dono</label>
+      <input id="ownerPass" class="input" type="password" placeholder="Digite a palavra-passe">
+      <button class="btn btn-gold" onclick="loginOwner()">Entrar no Modo Dono</button>
+    </div>
+    <div id="authErr" class="auth-err hidden"></div>
+  </div>
+</section>
+
+<div id="appScreen" class="hidden">
+  <header class="header">
+    <div class="header-inner">
+      <div class="topbar">
+        <div class="logo">yayzy <span>offline</span><span id="licBadge" class="license-pill">ATIVO</span></div>
+        <div class="top-actions">
+          <button id="btnKeys" class="btn-chip gold hidden" onclick="openKeysModal()">Chaves</button>
+          <button class="btn-chip" onclick="refreshAll()">Atualizar</button>
+          <button id="btnCloseKey" class="btn-chip red" onclick="closeOrLogout()">Fechar Chave</button>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-ic">&#128269;</span>
+        <input id="search" class="search" type="search" autocomplete="off" placeholder="Pesquisar canal ao vivo...">
+        <button id="clearSearch" class="clear-btn" type="button">×</button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div class="hero-strip">
+      <div><h2>Canais em Direto</h2><p>Lista sincronizada com cache local para abertura rápida</p></div>
+      <span id="count" class="count">0 canais</span>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div id="loading" class="loading" style="display:none"><div class="spinner"></div>A carregar canais...</div>
+  </main>
+</div>
+
+<div id="keysModal" class="modal">
+  <div class="modal-box">
+    <div class="modal-head"><h3>Gestão & Controlo de Chaves</h3><button class="close-ic" onclick="closeKeysModal()">×</button></div>
+    <label class="field-label">ID do Aparelho do Cliente (Obrigatório)</label>
+    <div class="input-row">
+      <input id="targetDevInput" class="input key-input" type="text" placeholder="MZ-XXXX-XXXX" autocomplete="off">
+      <button class="copy-mini" onclick="useOwnId()">Meu ID</button>
+    </div>
+    <label class="field-label">Validade Exata da Chave</label>
+    <div class="plan-grid">
+      <button class="plan-btn" data-plan="01H" onclick="pickPlan('01H')">1 Hora</button>
+      <button class="plan-btn active" data-plan="01D" onclick="pickPlan('01D')">1 Dia</button>
+      <button class="plan-btn" data-plan="07D" onclick="pickPlan('07D')">7 Dias</button>
+      <button class="plan-btn" data-plan="15D" onclick="pickPlan('15D')">15 Dias</button>
+      <button class="plan-btn" data-plan="30D" onclick="pickPlan('30D')">30 Dias</button>
+      <button class="plan-btn" data-plan="90D" onclick="pickPlan('90D')">90 Dias</button>
+      <button class="plan-btn" data-plan="VIP" onclick="pickPlan('VIP')">Vitalício</button>
+    </div>
+    <label class="field-label">Nome do Cliente (Opcional)</label>
+    <input id="clientNote" class="input" type="text" placeholder="Ex: João • M-Pesa">
+    <button class="btn btn-gold" onclick="generateSaleKey()">Gerar Chave Única (1 Pessoa)</button>
+    <div id="lastKeyBox" class="key-ticket hidden">
+      <div style="font-size:10px;color:var(--muted)">CHAVE EXCLUSIVA GERADA</div>
+      <div id="lastKeyCode" class="key-code"></div>
+      <div id="lastKeyPlan" style="font-size:11px;color:#34d399;font-weight:700"></div>
+      <div class="ticket-actions">
+        <button class="btn btn-ghost" onclick="copyLastKey()">Copiar Chave</button>
+        <button class="btn btn-green" onclick="shareLastKeyWA()">Enviar WhatsApp</button>
+      </div>
+    </div>
+    <div class="ticket-actions" style="margin-top:12px">
+      <button class="btn btn-danger" onclick="cancelAllKeys()">Cancelar Todas</button>
+      <button id="btnKillApp" class="btn btn-danger" onclick="toggleKillSwitch()">Matar App</button>
+    </div>
+    <div class="gh-box">
+      <label class="field-label" style="margin-bottom:4px">Controlo Remoto no App (Opcional)</label>
+      <div class="input-row" style="margin-bottom:0">
+        <input id="ghTokenInput" class="input" style="height:38px;font-size:12px" type="password" placeholder="Token GitHub (ou use Termux)">
+        <button class="copy-mini" onclick="saveGhToken()">Salvar</button>
+      </div>
+      <small style="font-size:10px;color:var(--muted);display:block;margin-top:5px">Sem token, tocar nos botões copia o comando pronto para o Termux.</small>
+    </div>
+    <div class="key-history">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:12px;font-weight:800;color:var(--muted)">HISTÓRICO DE CHAVES</span>
+        <span id="histCount" style="font-size:11px;color:var(--gold)">0</span>
+      </div>
+      <div id="keysHistoryList"></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+"use strict";
+const OWNER_PASS="yahayacassamo";
+const KEY_SECRET="YZY_V3_BRANDNEW_2026_MZ_ONLY";
+const CTRL_RAW="https://raw.githubusercontent.com/yayzycassamo63-code/yayzy-offline-v2/main/controle.json";
+const GH_CTRL_API="https://api.github.com/repos/yayzycassamo63-code/yayzy-offline-v2/contents/controle.json";
+const API_BASE="http://api.movtv.co.mz",TV_ENDPOINT="/partner/content/getAllTV",PLAY_ENDPOINT="/partner/content/playTelevision",LIMIT=50;
+const CONFIG={user:"WebnetMoz",msisdn:"871966285",secret:"mCotB+*f>SYyO@8Em",deviceId:"5eb18f22673e3ab3a60d169fc28cd0fb",apiKey:"bigzun.com",revision:"179",language:"pt",countryCode:"PT"};
+const PLAN_MS={"01H":3600000,"01D":86400000,"07D":7*86400000,"15D":15*86400000,"30D":30*86400000,"90D":90*86400000,"VIP":0};
+const PLAN_LABEL={"01H":"1 Hora","01D":"1 Dia (24h)","07D":"7 Dias","15D":"15 Dias","30D":"30 Dias","90D":"90 Dias","VIP":"Vitalício"};
+
+let canais=[],offset=0,loading=false,terminou=false,opening=false,selectedPlan="01D",lastGen=null,isOwner=false;
+let clockOffset=0,MY_DEVICE_ID="MZ-0000-0000";
+const $=id=>document.getElementById(id);
+
+function sha256(str){
+  const rr=(v,a)=>(v>>>a)|(v<<(32-a)),maxW=Math.pow(2,32),words=[],hash=[],k=[],comp={};
+  const bytes=unescape(encodeURIComponent(str)),bitLen=bytes.length*8;
+  for(let c=2,p=0;p<64;c++){if(!comp[c]){for(let i=0;i<313;i+=c)comp[i]=c;if(p<8)hash[p]=(Math.pow(c,.5)*maxW)|0;k[p++]=(Math.pow(c,1/3)*maxW)|0;}}
+  let pad=bytes+'\x80';while((pad.length%64)!==56)pad+='\x00';
+  for(let i=0;i<pad.length;i++)words[i>>2]|=pad.charCodeAt(i)<<((3-(i%4))*8);
+  words[words.length]=(bitLen/maxW)|0;words[words.length]=bitLen;
+  for(let j=0;j<words.length;){
+    const w=words.slice(j,j+=16),old=hash.slice(0);
+    for(let i=0;i<64;i++){
+      const w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      const t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]+(w[i]=i<16?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      const t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash.unshift((t1+t2)|0);hash[4]=(hash[4]+t1)|0;hash.pop();
+    }
+    for(let i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0;
+  }
+  let hex='';for(let i=0;i<8;i++)for(let j=3;j>=0;j--){const b=(hash[i]>>(j*8))&255;hex+=(b<16?'0':'')+b.toString(16);}return hex;
+}
+
+function getRealNow(){
+  const maxSeen=Number(localStorage.getItem("yzy3_max_time")||"0");
+  const now=Math.max(Date.now()+clockOffset,maxSeen);
+  localStorage.setItem("yzy3_max_time",String(now));
+  return now;
+}
+function syncServerTime(srvMs){
+  if(srvMs && srvMs>1700000000000){
+    clockOffset=srvMs-Date.now();
+    const maxSeen=Number(localStorage.getItem("yzy3_max_time")||"0");
+    if(srvMs>maxSeen) localStorage.setItem("yzy3_max_time",String(srvMs));
+  }
+}
+function toast(m){const e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(window.__t);window.__t=setTimeout(()=>e.classList.remove("show"),3000);}
+function copyText(t,m){if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast(m||"Copiado!"));else prompt("Copie:",t);}
+function copyMyDevId(){copyText(MY_DEVICE_ID,"ID copiado!");}
+function useOwnId(){$("targetDevInput").value=MY_DEVICE_ID;}
+function buyOnWhatsApp(){
+  const msg=`Olá! Quero comprar uma chave para o aplicativo yayzy offline.\n\nMeu ID do Aparelho: ${MY_DEVICE_ID}`;
+  window.location.href="https://wa.me/258870563591?text="+encodeURIComponent(msg);
+}
+
+function signKeyV3(plan,createdB36,salt,devId){
+  return sha256(`${KEY_SECRET}|${plan}|${createdB36}|${salt}|${devId.toUpperCase()}|${OWNER_PASS}`).slice(0,8).toUpperCase();
+}
+function rand3(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<3;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+function fmtDateTime(ms){if(!ms)return"Vitalício";const d=new Date(ms),p=n=>String(n).padStart(2,"0");return `${p(d.getDate())}/${p(d.getMonth()+1)} às ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function fmtRemaining(remMs){
+  if(remMs<=0)return"Expirada";
+  const mins=Math.ceil(remMs/60000);
+  if(mins<60)return mins+"m";
+  const hrs=Math.floor(mins/60),m=mins%60;
+  if(hrs<24)return hrs+"h "+(m<10?"0":"")+m+"m";
+  return Math.floor(hrs/24)+"d "+(hrs%24)+"h";
+}
+
+function getCtrl(){try{return JSON.parse(localStorage.getItem("yzy3_ctrl")||'{"app_ativo":true,"min_created_at":0,"revoked_keys":[],"revoked_devices":[]}');}catch{return{app_ativo:true,min_created_at:0,revoked_keys:[],revoked_devices:[]};}}
+function isBlocked(code,devId,createdSec){
+  const bl=getCtrl();
+  if(bl.app_ativo===false) return bl.mensagem_bloqueio||"Aplicativo desativado pelo administrador.";
+  const localClosed=JSON.parse(localStorage.getItem("yzy3_closed_keys")||"[]");
+  if(localClosed.includes(code)) return "Esta chave foi fechada neste aparelho.";
+  if((bl.revoked_devices||[]).includes(devId)) return "Este aparelho foi bloqueado pelo administrador.";
+  if((bl.revoked_keys||[]).includes(code)) return "Esta chave foi cancelada pelo administrador.";
+  if(bl.min_created_at && createdSec < Number(bl.min_created_at)) return "Esta chave foi cancelada.";
+  return "";
+}
+
+async function syncCtrl(){
+  try{
+    const url=CTRL_RAW+"?t="+Date.now();
+    if(window.AndroidBridge && typeof window.AndroidBridge.httpGet==="function"){
+      const res=JSON.parse(window.AndroidBridge.httpGet(url,"",""));
+      syncServerTime(res.serverTime);
+      if(res.ok && res.body){
+        const parsed=JSON.parse(res.body);
+        if(parsed && typeof parsed==="object") localStorage.setItem("yzy3_ctrl",JSON.stringify(parsed));
+      }
+    }
+  }catch{}
+  enforceLicense();
+}
+
+function pickPlan(p){selectedPlan=p;document.querySelectorAll(".plan-btn").forEach(b=>b.classList.toggle("active",b.dataset.plan===p));}
+function getHist(){try{return JSON.parse(localStorage.getItem("yzy3_hist")||"[]");}catch{return[];}}
+function saveHist(l){localStorage.setItem("yzy3_hist",JSON.stringify(l));}
+
+function generateSaleKey(){
+  const dev=$("targetDevInput").value.trim().toUpperCase();
+  if(!/^MZ-[A-F0-9]{4}-[A-F0-9]{4}$/.test(dev)){toast("Digite um ID válido (ex: MZ-1A2B-3C4D).");return;}
+  const createdMin=Math.floor(getRealNow()/60000);
+  const createdB36=createdMin.toString(36).toUpperCase();
+  const salt=rand3();
+  const code=`Y3-${selectedPlan}-${createdB36}-${salt}-${signKeyV3(selectedPlan,createdB36,salt,dev)}`;
+  const createdMs=createdMin*60000;
+  const expiresAt=PLAN_MS[selectedPlan]>0?(createdMs+PLAN_MS[selectedPlan]):null;
+  const rec={code,dev,plan:selectedPlan,label:PLAN_LABEL[selectedPlan],note:$("clientNote").value.trim()||"Cliente",createdMs,expiresAt,canceled:false};
+  lastGen=rec;const h=getHist();h.unshift(rec);saveHist(h.slice(0,150));
+  $("clientNote").value="";$("lastKeyCode").textContent=code;
+  $("lastKeyPlan").textContent=`Aparelho: ${dev} • ${rec.label} • Expira: ${fmtDateTime(expiresAt)}`;
+  $("lastKeyBox").classList.remove("hidden");renderHist();toast("Chave única criada!");
+}
+function copyLastKey(){if(lastGen)copyText(lastGen.code,"Chave copiada!");}
+function shareLastKeyWA(){
+  if(!lastGen)return;
+  const t=`✅ *yayzy offline — Chave Exclusiva*\n\n🔑 Chave: *${lastGen.code}*\n📱 Aparelho: *${lastGen.dev}*\n⏳ Validade: *${lastGen.label}*\n🕒 Expira: *${fmtDateTime(lastGen.expiresAt)}*\n\n⚠️ Funciona apenas no seu aparelho.`;
+  window.location.href="https://wa.me/?text="+encodeURIComponent(t);
+}
+
+function saveGhToken(){
+  const tk=$("ghTokenInput").value.trim();
+  if(!tk){localStorage.removeItem("yzy3_gh_token");toast("Token removido.");return;}
+  localStorage.setItem("yzy3_gh_token",tk);toast("Token guardado!");
+}
+
+async function pushCtrlUpdate(mutator,fallbackCmd,okMsg){
+  const tk=localStorage.getItem("yzy3_gh_token")||"";
+  if(!tk || !window.AndroidBridge || typeof window.AndroidBridge.githubApi!=="function"){
+    copyText(fallbackCmd,"Comando copiado! Cole no Termux para aplicar.");
+    return false;
+  }
+  toast("A atualizar servidor...");
+  try{
+    const g=JSON.parse(window.AndroidBridge.githubApi("GET",GH_CTRL_API,tk,""));
+    if(!g.ok) throw new Error("GET "+g.status);
+    const meta=JSON.parse(g.body);
+    const cur=JSON.parse(decodeURIComponent(escape(atob(meta.content.replace(/\s+/g,"")))));
+    mutator(cur);
+    const b64=btoa(unescape(encodeURIComponent(JSON.stringify(cur))));
+    const p=JSON.parse(window.AndroidBridge.githubApi("PUT",GH_CTRL_API,tk,JSON.stringify({message:"Atualizar controle.json",content:b64,sha:meta.sha})));
+    if(!p.ok) throw new Error("PUT "+p.status);
+    localStorage.setItem("yzy3_ctrl",JSON.stringify(cur));
+    toast(okMsg);
+    return true;
+  }catch{
+    copyText(fallbackCmd,"Comando copiado para o Termux!");
+    return false;
+  }
+}
+
+async function cancelSingleKey(idx){
+  const h=getHist(),it=h[idx];if(!it)return;
+  if(!confirm(`Cancelar a chave de ${it.note} (${it.dev})?`))return;
+  it.canceled=true;saveHist(h);renderHist();
+  await pushCtrlUpdate(d=>{d.revoked_keys=d.revoked_keys||[];if(!d.revoked_keys.includes(it.code))d.revoked_keys.push(it.code);},`cancelar-chave ${it.code}`,"Chave cancelada!");
+}
+async function blockClientDevice(idx){
+  const h=getHist(),it=h[idx];if(!it)return;
+  if(!confirm(`Bloquear o aparelho ${it.dev} (${it.note})?`))return;
+  it.canceled=true;saveHist(h);renderHist();
+  await pushCtrlUpdate(d=>{d.revoked_devices=d.revoked_devices||[];if(!d.revoked_devices.includes(it.dev))d.revoked_devices.push(it.dev);},`bloquear-aparelho ${it.dev}`,"Aparelho bloqueado!");
+}
+async function cancelAllKeys(){
+  if(!confirm("Cancelar TODAS as chaves geradas até agora?"))return;
+  const nowSec=Math.floor(getRealNow()/1000);
+  saveHist(getHist().map(x=>({...x,canceled:true})));renderHist();
+  await pushCtrlUpdate(d=>{d.min_created_at=nowSec;d.revoked_keys=[];},"cancelar-todas","Todas as chaves foram canceladas!");
+}
+async function toggleKillSwitch(){
+  const cur=getCtrl();const willActivate=(cur.app_ativo===false);
+  if(!confirm(willActivate?"Reativar o aplicativo para clientes?":"DESATIVAR (matar) o aplicativo para todos os clientes?"))return;
+  await pushCtrlUpdate(d=>{d.app_ativo=willActivate;},willActivate?"reativar-app":"matar-app",willActivate?"Aplicativo REATIVADO!":"Aplicativo DESATIVADO!");
+  renderHist();
+}
+
+function renderHist(){
+  const l=getHist(),b=$("keysHistoryList"),now=getRealNow(),bl=getCtrl();
+  $("histCount").textContent=l.length+" chave(s)";
+  $("ghTokenInput").value=localStorage.getItem("yzy3_gh_token")||"";
+  $("btnKillApp").textContent=(bl.app_ativo===false)?"Reativar App":"Matar App";
+  if(!l.length){b.innerHTML='<div style="font-size:12px;color:var(--muted);padding:12px 0;text-align:center">Nenhuma chave gerada ainda.</div>';return;}
+  b.innerHTML=l.map((it,i)=>{
+    const exp=it.expiresAt && now>=it.expiresAt;
+    const st=it.canceled?'<span class="st-tag st-bad">CANCELADA</span>':(exp?'<span class="st-tag st-bad">EXPIRADA</span>':'<span class="st-tag st-ok">ATIVA</span>');
+    return `<div class="key-item"><div class="key-item-top"><code>${it.code}</code>${st}</div><small>${it.note} • ${it.dev} • ${it.label} • Expira: ${fmtDateTime(it.expiresAt)}</small><div class="key-item-acts"><button class="copy-mini" onclick="copyText('${it.code}','Copiada!')">Copiar</button><button class="cancel-mini" onclick="cancelSingleKey(${i})">Fechar / Cancelar</button><button class="cancel-mini" onclick="blockClientDevice(${i})">Bloquear Aparelho</button></div></div>`;
+  }).join("");
+}
+function openKeysModal(){renderHist();$("keysModal").classList.add("active");}
+function closeKeysModal(){$("keysModal").classList.remove("active");}
+
+function switchTab(t){$("tabKey").className="tab-btn"+(t==="key"?" active":"");$("tabOwner").className="tab-btn"+(t==="owner"?" gold-active":"");$("formKey").classList.toggle("hidden",t!=="key");$("formOwner").classList.toggle("hidden",t!=="owner");$("authErr").classList.add("hidden");}
+function showErr(m){const e=$("authErr");e.textContent=m;e.classList.remove("hidden");}
+
+async function activateKey(){
+  const raw=$("keyInput").value.trim().toUpperCase();
+  const m=raw.match(/^Y3-(01H|01D|07D|15D|30D|90D|VIP)-([A-Z0-9]{5,7})-([A-Z0-9]{3})-([A-F0-9]{8})$/);
+  if(!m){showErr("Chave inválida ou antiga. Peça uma chave nova.");return;}
+  const[,plan,createdB36,salt,sig]=m;
+  if(signKeyV3(plan,createdB36,salt,MY_DEVICE_ID)!==sig){showErr("Esta chave pertence a outro aparelho.");return;}
+  await syncCtrl();
+  const createdMs=parseInt(createdB36,36)*60000,createdSec=Math.floor(createdMs/1000);
+  const blk=isBlocked(raw,MY_DEVICE_ID,createdSec);if(blk){showErr(blk);return;}
+  const exp=PLAN_MS[plan]>0?(createdMs+PLAN_MS[plan]):null;
+  if(exp && getRealNow()>=exp){showErr("Esta chave já expirou em "+fmtDateTime(exp)+".");return;}
+  localStorage.setItem("yzy3_license",JSON.stringify({v:3,code:raw,plan,dev:MY_DEVICE_ID,createdSec,expiresAt:exp,owner:false}));
+  toast("Chave ativada! Expira: "+fmtDateTime(exp));
+  enterApp(false,plan,exp);
+}
+
+function loginOwner(){
+  if($("ownerPass").value!==OWNER_PASS){showErr("Palavra-passe incorreta.");return;}
+  localStorage.setItem("yzy3_license",JSON.stringify({v:3,owner:true,plan:"VIP",expiresAt:null}));
+  enterApp(true,"VIP",null);
+}
+
+function enterApp(own,plan,exp){
+  isOwner=own;$("authScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");
+  $("btnKeys").classList.toggle("hidden",!own);$("btnCloseKey").textContent=own?"Sair":"Fechar Chave";
+  updateLicenseBadge(own,exp);loadLocalChannels();loadChannels(true);
+}
+function updateLicenseBadge(own,exp){
+  const b=$("licBadge");
+  if(own){b.textContent="DONO";b.className="license-pill owner";return;}
+  if(!exp){b.textContent="VIP";b.className="license-pill";return;}
+  const rem=exp-getRealNow();b.textContent=fmtRemaining(rem);b.className="license-pill"+(rem<7200000?" warn":"");
+}
+function kickToLogin(msg){
+  localStorage.removeItem("yzy3_license");isOwner=false;$("ownerPass").value="";$("keyInput").value="";
+  $("appScreen").classList.add("hidden");$("authScreen").classList.remove("hidden");if(msg)showErr(msg);
+}
+function closeOrLogout(){
+  if(isOwner){kickToLogin("");return;}
+  if(!confirm("Fechar esta chave agora? Ela deixará de funcionar neste aparelho."))return;
+  try{
+    const lic=JSON.parse(localStorage.getItem("yzy3_license")||"null");
+    if(lic && lic.code){const cl=JSON.parse(localStorage.getItem("yzy3_closed_keys")||"[]");if(!cl.includes(lic.code))cl.push(lic.code);localStorage.setItem("yzy3_closed_keys",JSON.stringify(cl));}
+  }catch{}
+  kickToLogin("Chave fechada.");
+}
+function enforceLicense(){
+  try{
+    const lic=JSON.parse(localStorage.getItem("yzy3_license")||"null");
+    if(!lic)return false;
+    if(lic.v!==3){kickToLogin("Ative uma chave nova.");return false;}
+    if(lic.owner){updateLicenseBadge(true,null);return true;}
+    if(lic.dev!==MY_DEVICE_ID){kickToLogin("Chave inválida para este aparelho.");return false;}
+    const blk=isBlocked(lic.code,MY_DEVICE_ID,lic.createdSec||0);if(blk){kickToLogin(blk);return false;}
+    if(lic.expiresAt && getRealNow()>=lic.expiresAt){kickToLogin("A sua chave expirou! Compre uma nova chave.");return false;}
+    updateLicenseBadge(false,lic.expiresAt);return true;
+  }catch{kickToLogin("");return false;}
+}
+
+function getTs(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());}
+function buildParams(off=null,ext={}){
+  const t=getTs(),s=sha256(`${t}|${CONFIG.secret}|${CONFIG.msisdn}|${CONFIG.deviceId}|android`);
+  const p=new URLSearchParams({s,t,os:"android",language:CONFIG.language,msisdn:CONFIG.msisdn,did:CONFIG.deviceId,clientType:"Android",revision:CONFIG.revision,languageCode:CONFIG.language,countryCode:CONFIG.countryCode});
+  if(off!==null){p.set("offset",off);p.set("limit",LIMIT);}
+  Object.entries(ext).forEach(([k,v])=>{if(v!=null)p.set(k,v);});return p.toString();
+}
+async function fetchJson(ep,ext={},off=null){
+  const url=API_BASE+ep+"?"+buildParams(off,ext);
+  if(window.AndroidBridge && typeof window.AndroidBridge.httpGet==="function"){
+    const res=JSON.parse(window.AndroidBridge.httpGet(url,CONFIG.apiKey,CONFIG.deviceId));
+    syncServerTime(res.serverTime);
+    if(!res.ok)throw new Error(res.error||("HTTP "+res.status));
+    return JSON.parse(res.body);
+  }
+  const r=await fetch(url,{headers:{"X-Api-Key":CONFIG.apiKey,"Device-Id":CONFIG.deviceId,"Accept":"application/json"},cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);return await r.json();
+}
+function extractArr(r){if(Array.isArray(r?.data))return r.data;if(r?.data&&typeof r.data==="object"){for(const k of["tv","tvs","channels","content","items","list"])if(Array.isArray(r.data[k]))return r.data[k];}return[];}
+const getId=c=>c?.id??c?.tv_id??c?.original_id??c?.tvId??null;
+const getPoster=c=>c?.thumb||c?.poster||c?.image||c?.cover||c?.logo||"";
+const cleanT=t=>String(t||"Sem título").replace(/\s+/g," ").trim();
+function saveLocalChannels(){try{localStorage.setItem("yzy3_channels",JSON.stringify(canais));}catch{}}
+function loadLocalChannels(){try{const d=JSON.parse(localStorage.getItem("yzy3_channels")||"[]");if(Array.isArray(d)&&d.length){canais=d;renderChannels();}}catch{}}
+
+async function loadChannels(reset=true){
+  if(loading||(!reset&&terminou))return;if(reset){offset=0;terminou=false;}
+  loading=true;$("loading").style.display="block";
+  try{
+    const root=await fetchJson(TV_ENDPOINT,{},offset);
+    if(!enforceLicense())return;
+    if(Number(root.code)!==0)throw new Error(root.message||"Erro");
+    const lista=extractArr(root);if(reset)canais=[];if(!lista.length){terminou=true;renderChannels();return;}
+    const seen=new Set(canais.map(c=>String(getId(c))));
+    for(const ch of lista){const id=getId(ch);if(id!==null&&!seen.has(String(id))){canais.push(ch);seen.add(String(id));}}
+    offset+=lista.length;if(lista.length<LIMIT)terminou=true;saveLocalChannels();renderChannels();
+  }catch{if(!canais.length)$("grid").innerHTML='<div class="empty">Sem ligação à API. Toque em Atualizar.</div>';}
+  finally{loading=false;$("loading").style.display="none";}
+}
+function refreshAll(){syncCtrl();loadChannels(true);}
+
+function renderChannels(){
+  const q=$("search").value.trim().toLowerCase(),g=$("grid"),list=canais.filter(c=>cleanT(c.title||c.name).toLowerCase().includes(q));
+  $("count").textContent=list.length+(list.length===1?" canal":" canais");g.innerHTML="";
+  if(!list.length){g.innerHTML='<div class="empty">'+(q?"Nenhum canal encontrado.":"Nenhum canal disponível.")+'</div>';return;}
+  const frag=document.createDocumentFragment();
+  for(const ch of list){
+    const el=document.createElement("article");el.className="channel";
+    const p=document.createElement("div");p.className="poster";
+    const img=document.createElement("img");img.loading="lazy";img.decoding="async";
+    const u=String(getPoster(ch)||"").trim();if(u){img.src=u;img.onload=img.onerror=()=>img.classList.add("loaded");}else img.classList.add("loaded");
+    const bd=document.createElement("span");bd.className="poster-badge";bd.innerHTML='<span class="live-dot"></span>AO VIVO';p.append(img,bd);
+    const tt=document.createElement("div");tt.className="channel-title";tt.textContent=cleanT(ch.title||ch.name);
+    el.append(p,tt);el.onclick=()=>openChannel(ch);frag.appendChild(el);
+  }
+  g.appendChild(frag);
+}
+function findStream(r){
+  for(const v of[r?.data?.media_url,r?.data?.mediaUrl,r?.data?.m3u8,r?.data?.m3u8_url,r?.data?.stream,r?.data?.stream_url,r?.data?.streamUrl,r?.data?.play_url,r?.data?.url,r?.media_url,r?.stream_url,r?.url])if(typeof v==="string"&&v.trim())return v.trim();
+  const scan=val=>{if(typeof val==="string"){const t=val.trim();return /\.m3u8(?:$|[?#])/i.test(t)?t:"";}if(Array.isArray(val)){for(const x of val){const f=scan(x);if(f)return f;}return"";}if(val&&typeof val==="object"){for(const k of Object.keys(val)){const f=scan(val[k]);if(f)return f;}}return"";};
+  return scan(r);
+}
+async function openChannel(ch){
+  if(!enforceLicense())return;
+  if(opening)return;const id=getId(ch);if(id===null){toast("Canal inválido.");return;}
+  opening=true;const title=cleanT(ch.title||ch.name);toast("A abrir "+title+"...");
+  try{
+    const url=findStream(await fetchJson(PLAY_ENDPOINT,{tv_id:String(id)},null));
+    if(!enforceLicense())return;
+    if(!url){toast("Stream indisponível.");return;}
+    const lic=JSON.parse(localStorage.getItem("yzy3_license")||"null");
+    const exp=(lic && !lic.owner && lic.expiresAt)?lic.expiresAt:0;
+    if(window.AndroidPlayer && typeof window.AndroidPlayer.playMovTv==="function"){
+      window.AndroidPlayer.playMovTv(url,title,String(id),exp);
+    }
+  }catch{toast("Erro ao abrir o canal.");}finally{opening=false;}
+}
+
+window.onAppResume=function(){enforceLicense();syncCtrl();};
+$("search").addEventListener("input",()=>{$("clearSearch").style.display=$("search").value.trim()?"block":"none";renderChannels();});
+$("clearSearch").addEventListener("click",()=>{$("search").value="";$("clearSearch").style.display="none";renderChannels();});
+window.addEventListener("scroll",()=>{if(!loading&&!terminou&&window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-900)loadChannels(false);},{passive:true});
+
+window.addEventListener("load",async()=>{
+  MY_DEVICE_ID=(window.AndroidBridge&&typeof window.AndroidBridge.getDeviceId==="function")?window.AndroidBridge.getDeviceId():"MZ-TEST-0001";
+  $("myDevId").textContent=MY_DEVICE_ID;
+  await syncCtrl();
+  try{
+    const lic=JSON.parse(localStorage.getItem("yzy3_license")||"null");
+    if(lic && lic.v===3){
+      if(lic.owner){enterApp(true,"VIP",null);}
+      else if(enforceLicense()){enterApp(false,lic.plan,lic.expiresAt);}
+    } else if(lic){localStorage.removeItem("yzy3_license");}
+  }catch{}
+  setInterval(enforceLicense,10000);
+  setInterval(syncCtrl,60000);
+});
+</script>
+</body>
+</html>
