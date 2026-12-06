@@ -880,5 +880,183 @@ window.addEventListener("load",async()=>{
   };
 })();
 </script>
+<!--YZY_V13_FIX-->
+<script>
+(function(){
+  function imgProxy(u){
+    const s = String(u || "").trim();
+    if(!s) return "";
+    if(window.AndroidBridge && /^https?:\/\//i.test(s)){
+      return "https://yayzy.local/__img?u=" + encodeURIComponent(s);
+    }
+    return s;
+  }
+
+  function findFilmStream(r){
+    const d = r?.data || {};
+    for(const v of [
+      d.media_url, d.mediaUrl, d.video_url, d.videoUrl, d.play_url, d.playUrl,
+      d.stream_url, d.streamUrl, d.m3u8, d.m3u8_url, d.hls_url, d.mp4_url, d.url,
+      r?.media_url, r?.video_url, r?.stream_url, r?.url
+    ]){
+      if(typeof v === "string" && /^https?:\/\//i.test(v.trim())) return v.trim();
+    }
+    const scan = val => {
+      if(typeof val === "string"){
+        const t = val.trim();
+        return /^https?:\/\/.+\.(m3u8|mp4|mkv|ts)(?:$|[?#])/i.test(t) ? t : "";
+      }
+      if(Array.isArray(val)){
+        for(const x of val){ const f = scan(x); if(f) return f; }
+        return "";
+      }
+      if(val && typeof val === "object"){
+        for(const k of Object.keys(val)){
+          if(/thumb|poster|image|cover|logo|avatar|banner/i.test(k)) continue;
+          const f = scan(val[k]);
+          if(f) return f;
+        }
+      }
+      return "";
+    };
+    return scan(r);
+  }
+
+  renderChannels = function(){
+    const q = $("search").value.trim().toLowerCase(), g = $("grid");
+    const list = canais.filter(c => cleanT(c.title || c.name).toLowerCase().includes(q));
+    $("count").textContent = list.length + (list.length === 1 ? " canal" : " canais");
+    g.innerHTML = "";
+    if(!list.length){
+      g.innerHTML = '<div class="empty">' + (q ? "Nenhum canal encontrado." : "Nenhum canal disponível.") + '</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for(const ch of list){
+      const el = document.createElement("article"); el.className = "channel";
+      const p = document.createElement("div"); p.className = "poster";
+      const img = document.createElement("img"); img.loading = "lazy"; img.decoding = "async";
+      const u = imgProxy(getPoster(ch));
+      if(u){ img.src = u; img.onload = img.onerror = () => img.classList.add("loaded"); }
+      else img.classList.add("loaded");
+      const bd = document.createElement("span"); bd.className = "poster-badge"; bd.innerHTML = '<span class="live-dot"></span>AO VIVO';
+      p.append(img, bd);
+      const tt = document.createElement("div"); tt.className = "channel-title"; tt.textContent = cleanT(ch.title || ch.name);
+      el.append(p, tt); el.onclick = () => openChannel(ch);
+      frag.appendChild(el);
+    }
+    g.appendChild(frag);
+  };
+
+  renderFilmes = function(){
+    const q = $("search").value.trim().toLowerCase(), g = $("grid");
+    const list = q ? filmes.filter(f => cleanT(f.title || f.name).toLowerCase().includes(q)) : filmes;
+    $("count").textContent = list.length + (list.length === 1 ? " filme" : " filmes");
+    g.innerHTML = "";
+    if(!list.length){
+      g.innerHTML = '<div class="empty">' + (q ? "Nenhum filme encontrado." : "A carregar filmes...") + '</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for(const f of list){
+      const div = document.createElement("article"); div.className = "filme";
+      const p = document.createElement("div"); p.className = "filme-poster";
+      const src = imgProxy(getPoster(f));
+      if(src){
+        const img = document.createElement("img"); img.loading = "lazy"; img.decoding = "async"; img.src = src;
+        img.onload = () => img.classList.add("loaded");
+        img.onerror = () => { p.innerHTML = '<div class="placeholder">Sem imagem</div>'; };
+        p.appendChild(img);
+      } else {
+        p.innerHTML = '<div class="placeholder">Sem imagem</div>';
+      }
+      const tt = document.createElement("div"); tt.className = "filme-title"; tt.textContent = cleanT(f.title || f.name);
+      div.append(p, tt); div.onclick = () => openFilme(f.id, f);
+      frag.appendChild(div);
+    }
+    g.appendChild(frag);
+  };
+
+  openFilme = async function(id, f){
+    if(!enforceLicense()) return;
+    $("modalFilme").classList.add("active");
+    document.body.style.overflow = "hidden";
+    const t = cleanT(f.title || f.name);
+    $("modalFilmeTitle").textContent = t;
+    $("detailTitle").textContent = t;
+    $("detailOriginal").textContent = "";
+    $("detailMeta").textContent = "";
+    $("detailCategories").textContent = "";
+    $("detailActors").textContent = "";
+    $("detailDescription").textContent = "A carregar informações...";
+    currentVideoUrl = "";
+    currentMovieTitle = t;
+    $("downloadBtn").classList.add("hidden");
+    $("exoFilmBtn").classList.add("hidden");
+
+    const v = $("videoFilme");
+    v.pause(); v.removeAttribute("src"); v.style.display = "none";
+
+    const posterSrc = imgProxy(getPoster(f));
+    const pm = $("playerMessageFilme");
+    pm.classList.add("show");
+    pm.style.padding = "22px 16px";
+    pm.innerHTML = (posterSrc ? `<img src="${posterSrc}" style="width:130px;height:190px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:12px" onerror="this.style.display='none'"><br>` : "")
+      + '<div class="spinner"></div>A preparar filme...';
+
+    try{
+      const root = await fetchApi(FILMS_CONFIG, DETAIL_ENDPOINT, { film_id: String(id) }, null, FILMS_LIMIT);
+      if(!enforceLicense()) return;
+      const m = root?.data;
+      if(m){
+        currentMovieTitle = cleanT(m.title || t);
+        $("detailTitle").textContent = currentMovieTitle;
+        const orig = m.title_original || m.original_title || "";
+        $("detailOriginal").textContent = orig ? ("Título original: " + orig) : "";
+        const mp = [];
+        if(m.published_year || m.year) mp.push("Ano: " + (m.published_year || m.year));
+        if(m.duration) mp.push("Duração: " + m.duration);
+        if(m.nation || m.country) mp.push("País: " + (m.nation || m.country));
+        $("detailMeta").textContent = mp.join("  •  ");
+        const cats = m.category || m.categories || [], gs = [];
+        if(Array.isArray(cats)) cats.forEach(c => { const n = typeof c === "string" ? c : (c?.title || c?.name || ""); if(n) gs.push(n); });
+        $("detailCategories").textContent = gs.length ? ("Gênero: " + gs.join(", ")) : "";
+        const acts = m.actors || m.cast || [], an = [];
+        if(Array.isArray(acts)) acts.slice(0, 10).forEach(a => { const n = typeof a === "string" ? a : (a?.title || a?.name || ""); if(n) an.push(n); });
+        $("detailActors").textContent = an.length ? ("Elenco: " + an.join(", ")) : "";
+        const tmp = document.createElement("div"); tmp.innerHTML = m.description || m.brief || "";
+        $("detailDescription").textContent = (tmp.textContent || tmp.innerText || "").trim() || "Sinopse não disponível.";
+
+        let u = findFilmStream(root);
+        if(!u){
+          try{
+            const pr = await fetchApi(FILMS_CONFIG, "/partner/content/playFilm", { film_id: String(id) }, null, FILMS_LIMIT);
+            u = findFilmStream(pr);
+          }catch(e){}
+        }
+        const detailPoster = imgProxy(getPoster(m) || getPoster(f));
+        if(u){
+          currentVideoUrl = u;
+          $("exoFilmBtn").textContent = "▶ Assistir Filme Agora";
+          $("exoFilmBtn").classList.remove("hidden");
+          $("downloadBtn").classList.remove("hidden");
+          pm.innerHTML = (detailPoster ? `<img src="${detailPoster}" style="width:140px;height:205px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:14px" onerror="this.style.display='none'"><br>` : "")
+            + '<button onclick="playFilmInExo()" style="padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,#ff1744,#ff4d6d);color:#fff;font-weight:900;font-size:15px">▶ Assistir Filme Agora</button>';
+        } else {
+          pm.innerHTML = (detailPoster ? `<img src="${detailPoster}" style="width:130px;height:190px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:10px" onerror="this.style.display='none'"><br>` : "")
+            + 'Vídeo indisponível na API.';
+        }
+      } else {
+        $("detailDescription").textContent = "Informações não disponíveis.";
+        pm.innerHTML = "Vídeo indisponível.";
+      }
+    }catch(e){
+      $("detailDescription").textContent = "Erro ao carregar informações.";
+      pm.innerHTML = "Erro ao carregar filme.";
+      toast("Erro ao abrir filme.");
+    }
+  };
+})();
+</script>
 </body>
 </html>

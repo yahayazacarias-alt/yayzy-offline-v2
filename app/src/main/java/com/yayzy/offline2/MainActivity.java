@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -13,11 +14,17 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -25,6 +32,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
@@ -32,6 +42,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
   private WebView webView;
   private final ExecutorService netPool = Executors.newFixedThreadPool(4);
+  private File imgCacheDir;
 
   private void bindCellularIfUnvalidated() {
     try {
@@ -64,6 +75,9 @@ public class MainActivity extends Activity {
     System.setProperty("java.net.preferIPv4Stack", "true");
     bindCellularIfUnvalidated();
 
+    imgCacheDir = new File(getCacheDir(), "img_cache");
+    if (!imgCacheDir.exists()) imgCacheDir.mkdirs();
+
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(Color.parseColor("#07090F"));
     root.setFitsSystemWindows(true);
@@ -82,6 +96,7 @@ public class MainActivity extends Activity {
     s.setAllowContentAccess(true);
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+    s.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
     webView.addJavascriptInterface(this, "AndroidBridge");
     webView.addJavascriptInterface(this, "AndroidPlayer");
@@ -96,9 +111,108 @@ public class MainActivity extends Activity {
         }
         return false;
       }
+
+      @Override
+      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        Uri uri = r.getUrl();
+        if (uri != null && "yayzy.local".equals(uri.getHost()) && "/__img".equals(uri.getPath())) {
+          String target = uri.getQueryParameter("u");
+          if (target != null && !target.trim().isEmpty()) {
+            return fetchOrLoadCachedImage(target.trim());
+          }
+        }
+        return super.shouldInterceptRequest(v, r);
+      }
     });
 
     webView.loadDataWithBaseURL("https://yayzy.local/", readAsset("index.html"), "text/html", "UTF-8", "https://yayzy.local/");
+  }
+
+  private String hashName(String s) {
+    try {
+      MessageDigest md = MessageDigest.getInstance("SHA-256");
+      byte[] d = md.digest(s.getBytes(StandardCharsets.UTF_8));
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < 16; i++) sb.append(String.format("%02x", d[i]));
+      return sb.toString();
+    } catch (Exception e) {
+      return String.valueOf(s.hashCode());
+    }
+  }
+
+  private String detectMime(String ct, String url) {
+    if (ct != null) {
+      String clean = ct.split(";")[0].trim().toLowerCase(Locale.US);
+      if (clean.startsWith("image/")) return clean;
+    }
+    String low = url.toLowerCase(Locale.US);
+    if (low.contains(".png")) return "image/png";
+    if (low.contains(".webp")) return "image/webp";
+    if (low.contains(".gif")) return "image/gif";
+    return "image/jpeg";
+  }
+
+  private WebResourceResponse fetchOrLoadCachedImage(String targetUrl) {
+    Map<String, String> respHeaders = new HashMap<>();
+    respHeaders.put("Access-Control-Allow-Origin", "*");
+    respHeaders.put("Cache-Control", "public, max-age=31536000");
+
+    File cacheFile = new File(imgCacheDir, hashName(targetUrl));
+    if (cacheFile.exists() && cacheFile.length() > 64) {
+      try {
+        return new WebResourceResponse(detectMime(null, targetUrl), null, 200, "OK", respHeaders, new FileInputStream(cacheFile));
+      } catch (Exception ignored) {}
+    }
+
+    bindCellularIfUnvalidated();
+    String current = targetUrl.replace(" ", "%20");
+    HttpURLConnection conn = null;
+    try {
+      for (int hop = 0; hop < 4; hop++) {
+        conn = (HttpURLConnection) new URL(current).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setInstanceFollowRedirects(false);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");
+        conn.setRequestProperty("Accept", "image/*,*/*;q=0.8");
+        int code = conn.getResponseCode();
+        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+          String loc = conn.getHeaderField("Location");
+          conn.disconnect();
+          if (loc == null || loc.isEmpty()) break;
+          current = new URL(new URL(current), loc).toString();
+          continue;
+        }
+        if (code >= 200 && code < 300) {
+          String mime = detectMime(conn.getContentType(), current);
+          ByteArrayOutputStream baos = new ByteArrayOutputStream();
+          try (InputStream is = conn.getInputStream()) {
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            while ((n = is.read(buf)) > 0) {
+              total += n;
+              if (total > 6 * 1024 * 1024) break;
+              baos.write(buf, 0, n);
+            }
+          }
+          byte[] data = baos.toByteArray();
+          if (data.length > 64) {
+            try {
+              File tmp = new File(imgCacheDir, cacheFile.getName() + ".tmp");
+              try (FileOutputStream fos = new FileOutputStream(tmp)) { fos.write(data); }
+              tmp.renameTo(cacheFile);
+            } catch (Exception ignored) {}
+            return new WebResourceResponse(mime, null, 200, "OK", respHeaders, new ByteArrayInputStream(data));
+          }
+        }
+        break;
+      }
+    } catch (Exception ignored) {
+    } finally {
+      if (conn != null) conn.disconnect();
+    }
+    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", respHeaders, new ByteArrayInputStream(new byte[0]));
   }
 
   @Override

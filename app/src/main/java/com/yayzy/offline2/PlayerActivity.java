@@ -21,23 +21,29 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.ui.PlayerView;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.CookieHandler;
+import java.net.CookieManager;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
@@ -55,6 +61,7 @@ public class PlayerActivity extends Activity {
   private String tvId = "";
   private long expiresAt = 0L;
   private int liveRenewCount = 0;
+  private int filmAttempt = 0;
   private int stallSeconds = 0;
   private boolean renewing = false;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -105,17 +112,22 @@ public class PlayerActivity extends Activity {
     } catch (Exception ignored) {}
   }
 
+  private String sanitizeUrl(String u) {
+    return u.trim().replace(" ", "%20").replace("[", "%5B").replace("]", "%5D");
+  }
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     System.setProperty("java.net.preferIPv4Stack", "true");
+    if (CookieHandler.getDefault() == null) CookieHandler.setDefault(new CookieManager());
     bindCellularIfUnvalidated();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     getWindow().getDecorView().setSystemUiVisibility(
       View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 
     String raw = getIntent().getStringExtra("url");
-    if (raw != null) currentUrl = raw.trim().replace(" ", "%20");
+    if (raw != null) currentUrl = sanitizeUrl(raw);
     String t = getIntent().getStringExtra("title");
     if (t != null && !t.isEmpty()) title = t;
     String id = getIntent().getStringExtra("tvId");
@@ -179,6 +191,7 @@ public class PlayerActivity extends Activity {
     retryBtn.setPadding(32, 12, 32, 12);
     retryBtn.setOnClickListener(v -> {
       liveRenewCount = 0;
+      filmAttempt = 0;
       if (!tvId.isEmpty()) renewMovTvAndPlay(); else startPlayback();
     });
     errorBox.addView(retryBtn);
@@ -201,22 +214,36 @@ public class PlayerActivity extends Activity {
     stallSeconds = 0;
     releasePlayer();
 
+    String ua = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Accept", "*/*");
+    if (tvId.isEmpty() && filmAttempt == 1) {
+      ua = "Dalvik/2.1.0 (Linux; U; Android 13; Mobile)";
+      headers.put("Referer", "http://api.movtv.co.mz/");
+    } else if (tvId.isEmpty() && filmAttempt == 2) {
+      ua = "VLC/3.0.20 LibVLC/3.0.20";
+    }
+
     DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
       .setAllowCrossProtocolRedirects(true)
-      .setConnectTimeoutMs(25000)
-      .setReadTimeoutMs(25000)
-      .setUserAgent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");
+      .setConnectTimeoutMs(30000)
+      .setReadTimeoutMs(30000)
+      .setUserAgent(ua)
+      .setDefaultRequestProperties(headers);
+
+    DefaultExtractorsFactory ef = new DefaultExtractorsFactory()
+      .setConstantBitrateSeekingEnabled(true);
 
     MediaSource src = currentUrl.toLowerCase(Locale.US).contains(".m3u8")
       ? new HlsMediaSource.Factory(http).setAllowChunklessPreparation(true)
           .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(5))
           .createMediaSource(MediaItem.fromUri(currentUrl))
-      : new DefaultMediaSourceFactory(http)
+      : new DefaultMediaSourceFactory(http, ef)
           .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(5))
           .createMediaSource(MediaItem.fromUri(currentUrl));
 
     player = new ExoPlayer.Builder(this)
-      .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(6000, 20000, 1500, 3000).build())
+      .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(6000, 25000, 1500, 3000).build())
       .build();
     playerView.setPlayer(player);
 
@@ -233,13 +260,28 @@ public class PlayerActivity extends Activity {
           player.seekToDefaultPosition(); player.prepare(); player.setPlayWhenReady(true); return;
         }
         if (!tvId.isEmpty() && liveRenewCount < 50) { liveRenewCount++; renewMovTvAndPlay(); return; }
-        showError("Sinal interrompido.\nToque em Tentar Novamente.");
+        if (tvId.isEmpty() && filmAttempt < 2) {
+          filmAttempt++;
+          mainHandler.postDelayed(() -> startPlayback(), 800L);
+          return;
+        }
+        showError(describeError(err));
       }
     });
 
     player.setMediaSource(src);
     player.prepare();
     player.setPlayWhenReady(true);
+  }
+
+  private String describeError(PlaybackException err) {
+    Throwable c = err.getCause();
+    if (c instanceof HttpDataSource.InvalidResponseCodeException) {
+      int code = ((HttpDataSource.InvalidResponseCodeException) c).responseCode;
+      return "Erro HTTP " + code + " ao abrir vídeo.\nToque em Tentar Novamente.";
+    }
+    String detail = (c != null) ? (c.getClass().getSimpleName() + ": " + c.getMessage()) : err.getErrorCodeName();
+    return "Não foi possível reproduzir agora.\n(" + detail + ")";
   }
 
   private void renewMovTvAndPlay() {
@@ -255,7 +297,7 @@ public class PlayerActivity extends Activity {
         renewing = false;
         if (isFinishing() || isDestroyed()) return;
         if (fresh != null && !fresh.isEmpty()) {
-          currentUrl = fresh.trim().replace(" ", "%20");
+          currentUrl = sanitizeUrl(fresh);
           startPlayback();
         } else {
           mainHandler.postDelayed(() -> {
