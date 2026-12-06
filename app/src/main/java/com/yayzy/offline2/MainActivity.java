@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
       @Override
       public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         String u = r.getUrl().toString();
-        if (u.startsWith("https://wa.me/") || u.startsWith("whatsapp:") || u.startsWith("tel:")) {
+        if (u.startsWith("https://wa.me/") || u.startsWith("whatsapp:") || u.startsWith("tel:") || u.startsWith("idm:") || u.startsWith("intent:")) {
           try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) {}
           return true;
         }
@@ -130,8 +130,8 @@ public class MainActivity extends Activity {
       conn = (HttpURLConnection) new URL(urlStr).openConnection();
       conn.setRequestMethod("GET");
       conn.setInstanceFollowRedirects(true);
-      conn.setConnectTimeout(12000);
-      conn.setReadTimeout(12000);
+      conn.setConnectTimeout(15000);
+      conn.setReadTimeout(15000);
       if (apiKey != null && !apiKey.isEmpty()) conn.setRequestProperty("X-Api-Key", apiKey);
       if (deviceId != null && !deviceId.isEmpty()) conn.setRequestProperty("Device-Id", deviceId);
       conn.setRequestProperty("Accept", "application/json");

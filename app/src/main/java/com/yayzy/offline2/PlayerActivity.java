@@ -151,7 +151,7 @@ public class PlayerActivity extends Activity {
     statusLabel = new TextView(this);
     statusLabel.setTextColor(0xFF34D399);
     statusLabel.setTextSize(11f);
-    statusLabel.setText("AO VIVO");
+    statusLabel.setText(tvId.isEmpty() ? "FILME HD" : "AO VIVO");
     topBar.addView(statusLabel);
 
     root.addView(topBar, new FrameLayout.LayoutParams(
@@ -197,7 +197,7 @@ public class PlayerActivity extends Activity {
     bindCellularIfUnvalidated();
     errorBox.setVisibility(View.GONE);
     progressBar.setVisibility(View.VISIBLE);
-    statusLabel.setText("AO VIVO");
+    statusLabel.setText(tvId.isEmpty() ? "FILME HD" : "AO VIVO");
     stallSeconds = 0;
     releasePlayer();
 
