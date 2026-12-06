@@ -750,5 +750,135 @@ window.addEventListener("load",async()=>{
   setInterval(syncCtrl,60000);
 });
 </script>
+<!--YZY_ASYNC_FIX-->
+<script>
+(function(){
+  let reqSeq = 0;
+  const pending = {};
+
+  function b64ToUtf8(b64){
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8").decode(bytes) : decodeURIComponent(escape(bin));
+  }
+
+  window.__bridgeDone = function(reqId, b64){
+    const cb = pending[reqId];
+    if(!cb) return;
+    delete pending[reqId];
+    try{ cb(JSON.parse(b64ToUtf8(b64))); }
+    catch(e){ cb({ ok:false, status:0, error:"JSON" }); }
+  };
+
+  function bridgeGet(url, apiKey, devId, timeoutMs){
+    return new Promise(resolve => {
+      if(!window.AndroidBridge || typeof window.AndroidBridge.httpGetAsync !== "function"){
+        resolve({ ok:false, status:0, error:"NoBridge" });
+        return;
+      }
+      const id = "r" + (++reqSeq);
+      const timer = setTimeout(() => {
+        if(pending[id]){ delete pending[id]; resolve({ ok:false, status:0, error:"Timeout" }); }
+      }, (timeoutMs || 12000) + 2000);
+      pending[id] = res => { clearTimeout(timer); resolve(res); };
+      try{ window.AndroidBridge.httpGetAsync(id, url, apiKey || "", devId || "", timeoutMs || 12000); }
+      catch(e){ clearTimeout(timer); delete pending[id]; resolve({ ok:false, status:0, error:"CallErr" }); }
+    });
+  }
+
+  function bridgeGithub(method, url, token, bodyJson){
+    return new Promise(resolve => {
+      if(!window.AndroidBridge || typeof window.AndroidBridge.githubApiAsync !== "function"){
+        resolve({ ok:false, status:0, error:"NoBridge" });
+        return;
+      }
+      const id = "g" + (++reqSeq);
+      const timer = setTimeout(() => {
+        if(pending[id]){ delete pending[id]; resolve({ ok:false, status:0, error:"Timeout" }); }
+      }, 14000);
+      pending[id] = res => { clearTimeout(timer); resolve(res); };
+      try{ window.AndroidBridge.githubApiAsync(id, method, url, token, bodyJson || ""); }
+      catch(e){ clearTimeout(timer); delete pending[id]; resolve({ ok:false, status:0, error:"CallErr" }); }
+    });
+  }
+
+  let ctrlBusy = false;
+  async function runCtrlFetch(tm){
+    if(ctrlBusy) return;
+    ctrlBusy = true;
+    try{
+      const res = await bridgeGet(CTRL_RAW + "?t=" + Date.now(), "", "", tm);
+      syncServerTime(res.serverTime);
+      if(res.ok && res.body){
+        const parsed = JSON.parse(res.body);
+        if(parsed && typeof parsed === "object") localStorage.setItem("yzy3_ctrl", JSON.stringify(parsed));
+      }
+    }catch(e){}
+    finally{ ctrlBusy = false; enforceLicense(); }
+  }
+
+  syncCtrl = function(){
+    runCtrlFetch(3500);
+    return Promise.resolve();
+  };
+
+  fetchApi = async function(cfg, ep, ext = {}, off = null, limit = 50){
+    const url = API_BASE + ep + "?" + buildParams(cfg, off, limit, ext);
+    if(window.AndroidBridge && typeof window.AndroidBridge.httpGetAsync === "function"){
+      const res = await bridgeGet(url, cfg.apiKey, cfg.deviceId, 12000);
+      syncServerTime(res.serverTime);
+      if(!res.ok) throw new Error(res.error || ("HTTP " + res.status));
+      return JSON.parse(res.body);
+    }
+    const r = await fetch(url, { headers:{ "X-Api-Key":cfg.apiKey, "Device-Id":cfg.deviceId, "Accept":"application/json" }, cache:"no-store" });
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  };
+
+  activateKey = async function(){
+    const raw = $("keyInput").value.trim().toUpperCase();
+    const m = raw.match(/^Y3-(01H|01D|07D|15D|30D|90D|VIP)-([A-Z0-9]{5,7})-([A-Z0-9]{3})-([A-F0-9]{8})$/);
+    if(!m){ showErr("Chave inválida ou antiga. Peça uma chave nova."); return; }
+    const [,plan,createdB36,salt,sig] = m;
+    if(signKeyV3(plan, createdB36, salt, MY_DEVICE_ID) !== sig){ showErr("Esta chave pertence a outro aparelho."); return; }
+    toast("A validar chave...");
+    await Promise.race([runCtrlFetch(2500), new Promise(r => setTimeout(r, 2600))]);
+    const createdMs = parseInt(createdB36, 36) * 60000, createdSec = Math.floor(createdMs / 1000);
+    const blk = isBlocked(raw, MY_DEVICE_ID, createdSec);
+    if(blk){ showErr(blk); return; }
+    const exp = PLAN_MS[plan] > 0 ? (createdMs + PLAN_MS[plan]) : null;
+    if(exp && getRealNow() >= exp){ showErr("Esta chave já expirou em " + fmtDateTime(exp) + "."); return; }
+    localStorage.setItem("yzy3_license", JSON.stringify({ v:3, code:raw, plan, dev:MY_DEVICE_ID, createdSec, expiresAt:exp, owner:false }));
+    toast("Chave ativada! Expira: " + fmtDateTime(exp));
+    enterApp(false, plan, exp);
+  };
+
+  pushCtrlUpdate = async function(mutator, fallbackCmd, okMsg){
+    const tk = localStorage.getItem("yzy3_gh_token") || "";
+    if(!tk || !window.AndroidBridge || typeof window.AndroidBridge.githubApiAsync !== "function"){
+      copyText(fallbackCmd, "Comando copiado! Cole no Termux para aplicar.");
+      return false;
+    }
+    toast("A atualizar servidor...");
+    try{
+      const g = await bridgeGithub("GET", GH_CTRL_API, tk, "");
+      if(!g.ok) throw new Error("GET " + g.status);
+      const meta = JSON.parse(g.body);
+      const cur = JSON.parse(decodeURIComponent(escape(atob(meta.content.replace(/\s+/g, "")))));
+      mutator(cur);
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cur))));
+      const p = await bridgeGithub("PUT", GH_CTRL_API, tk, JSON.stringify({ message:"Atualizar controle.json", content:b64, sha:meta.sha }));
+      if(!p.ok) throw new Error("PUT " + p.status);
+      localStorage.setItem("yzy3_ctrl", JSON.stringify(cur));
+      toast(okMsg);
+      return true;
+    }catch(e){
+      copyText(fallbackCmd, "Sem megas/token. Comando copiado para o Termux!");
+      return false;
+    }
+  };
+})();
+</script>
 </body>
 </html>

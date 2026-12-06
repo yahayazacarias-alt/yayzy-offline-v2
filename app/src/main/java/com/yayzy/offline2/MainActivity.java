@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -24,10 +25,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
   private WebView webView;
+  private final ExecutorService netPool = Executors.newFixedThreadPool(4);
 
   private void bindCellularIfUnvalidated() {
     try {
@@ -106,6 +110,12 @@ public class MainActivity extends Activity {
     }
   }
 
+  @Override
+  protected void onDestroy() {
+    super.onDestroy();
+    netPool.shutdownNow();
+  }
+
   @JavascriptInterface
   public String getAppDeviceId() {
     try {
@@ -121,81 +131,96 @@ public class MainActivity extends Activity {
     }
   }
 
-  @JavascriptInterface
-  public String httpGet(String urlStr, String apiKey, String deviceId) {
-    bindCellularIfUnvalidated();
-    JSONObject out = new JSONObject();
-    HttpURLConnection conn = null;
-    try {
-      conn = (HttpURLConnection) new URL(urlStr).openConnection();
-      conn.setRequestMethod("GET");
-      conn.setInstanceFollowRedirects(true);
-      conn.setConnectTimeout(15000);
-      conn.setReadTimeout(15000);
-      if (apiKey != null && !apiKey.isEmpty()) conn.setRequestProperty("X-Api-Key", apiKey);
-      if (deviceId != null && !deviceId.isEmpty()) conn.setRequestProperty("Device-Id", deviceId);
-      conn.setRequestProperty("Accept", "application/json");
-      conn.setRequestProperty("Cache-Control", "no-cache");
-      conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");
-      int code = conn.getResponseCode();
-      long srvDate = conn.getDate();
-      InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-      StringBuilder sb = new StringBuilder();
-      if (is != null) {
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-          String line;
-          while ((line = br.readLine()) != null) sb.append(line);
-        }
+  private void sendAsyncResult(final String reqId, final JSONObject out) {
+    if (isFinishing() || isDestroyed() || webView == null) return;
+    final String b64 = Base64.encodeToString(out.toString().getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+    webView.post(() -> {
+      if (!isFinishing() && !isDestroyed() && webView != null) {
+        webView.evaluateJavascript("if(window.__bridgeDone)window.__bridgeDone('" + reqId + "','" + b64 + "');", null);
       }
-      out.put("ok", code >= 200 && code < 300);
-      out.put("status", code);
-      out.put("serverTime", srvDate);
-      out.put("body", sb.toString());
-    } catch (Exception e) {
-      try { out.put("ok", false); out.put("status", 0); out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
-    } finally {
-      if (conn != null) conn.disconnect();
-    }
-    return out.toString();
+    });
   }
 
   @JavascriptInterface
-  public String githubApi(String method, String urlStr, String token, String bodyJson) {
-    JSONObject out = new JSONObject();
-    HttpURLConnection conn = null;
-    try {
-      conn = (HttpURLConnection) new URL(urlStr).openConnection();
-      conn.setRequestMethod(method);
-      conn.setConnectTimeout(15000);
-      conn.setReadTimeout(15000);
-      conn.setRequestProperty("Authorization", "Bearer " + token);
-      conn.setRequestProperty("Accept", "application/vnd.github+json");
-      conn.setRequestProperty("User-Agent", "yayzy-offline-v2");
-      if (bodyJson != null && !bodyJson.isEmpty()) {
-        conn.setDoOutput(true);
-        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-        try (OutputStream os = conn.getOutputStream()) {
-          os.write(bodyJson.getBytes(StandardCharsets.UTF_8));
+  public void httpGetAsync(final String reqId, final String urlStr, final String apiKey, final String deviceId, final int timeoutMs) {
+    netPool.execute(() -> {
+      bindCellularIfUnvalidated();
+      JSONObject out = new JSONObject();
+      HttpURLConnection conn = null;
+      int tm = timeoutMs > 0 ? timeoutMs : 12000;
+      try {
+        conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(tm);
+        conn.setReadTimeout(tm);
+        if (apiKey != null && !apiKey.isEmpty()) conn.setRequestProperty("X-Api-Key", apiKey);
+        if (deviceId != null && !deviceId.isEmpty()) conn.setRequestProperty("Device-Id", deviceId);
+        conn.setRequestProperty("Accept", "application/json");
+        conn.setRequestProperty("Cache-Control", "no-cache");
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36");
+        int code = conn.getResponseCode();
+        long srvDate = conn.getDate();
+        InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+        StringBuilder sb = new StringBuilder();
+        if (is != null) {
+          try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+          }
         }
+        out.put("ok", code >= 200 && code < 300);
+        out.put("status", code);
+        out.put("serverTime", srvDate);
+        out.put("body", sb.toString());
+      } catch (Exception e) {
+        try { out.put("ok", false); out.put("status", 0); out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+      } finally {
+        if (conn != null) conn.disconnect();
       }
-      int code = conn.getResponseCode();
-      InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-      StringBuilder sb = new StringBuilder();
-      if (is != null) {
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-          String line;
-          while ((line = br.readLine()) != null) sb.append(line);
+      sendAsyncResult(reqId, out);
+    });
+  }
+
+  @JavascriptInterface
+  public void githubApiAsync(final String reqId, final String method, final String urlStr, final String token, final String bodyJson) {
+    netPool.execute(() -> {
+      JSONObject out = new JSONObject();
+      HttpURLConnection conn = null;
+      try {
+        conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod(method);
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(12000);
+        conn.setRequestProperty("Authorization", "Bearer " + token);
+        conn.setRequestProperty("Accept", "application/vnd.github+json");
+        conn.setRequestProperty("User-Agent", "yayzy-offline-v2");
+        if (bodyJson != null && !bodyJson.isEmpty()) {
+          conn.setDoOutput(true);
+          conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+          try (OutputStream os = conn.getOutputStream()) {
+            os.write(bodyJson.getBytes(StandardCharsets.UTF_8));
+          }
         }
+        int code = conn.getResponseCode();
+        InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+        StringBuilder sb = new StringBuilder();
+        if (is != null) {
+          try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+          }
+        }
+        out.put("ok", code >= 200 && code < 300);
+        out.put("status", code);
+        out.put("body", sb.toString());
+      } catch (Exception e) {
+        try { out.put("ok", false); out.put("status", 0); out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+      } finally {
+        if (conn != null) conn.disconnect();
       }
-      out.put("ok", code >= 200 && code < 300);
-      out.put("status", code);
-      out.put("body", sb.toString());
-    } catch (Exception e) {
-      try { out.put("ok", false); out.put("status", 0); out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
-    } finally {
-      if (conn != null) conn.disconnect();
-    }
-    return out.toString();
+      sendAsyncResult(reqId, out);
+    });
   }
 
   @JavascriptInterface
