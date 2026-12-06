@@ -1058,5 +1058,23 @@ window.addEventListener("load",async()=>{
   };
 })();
 </script>
+<!--YZY_V14_FIX-->
+<script>
+(function(){
+  const _origOpenFilme = openFilme;
+  openFilme = async function(id, f){
+    await _origOpenFilme(id, f);
+    try{
+      const pm = $("playerMessageFilme");
+      if(pm && !currentVideoUrl && /indisponível/i.test(pm.textContent)){
+        const root = await fetchApi(FILMS_CONFIG, DETAIL_ENDPOINT, { film_id: String(id) }, null, FILMS_LIMIT);
+        if(root && root.message){
+          pm.innerHTML = '<div style="color:#f5b942;font-weight:700;padding:8px">' + String(root.message).replace(/</g,"&lt;") + '</div>';
+        }
+      }
+    }catch(e){}
+  };
+})();
+</script>
 </body>
 </html>

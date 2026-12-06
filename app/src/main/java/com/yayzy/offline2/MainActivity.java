@@ -51,17 +51,9 @@ public class MainActivity extends Activity {
       Network active = cm.getActiveNetwork();
       if (active != null) {
         NetworkCapabilities ac = cm.getNetworkCapabilities(active);
-        if (ac != null && ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-          cm.bindProcessToNetwork(null);
-          return;
-        }
-      }
-      for (Network n : cm.getAllNetworks()) {
-        NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-        if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-            && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)) {
-          cm.bindProcessToNetwork(n);
+        if (ac != null && ac.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            && !ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+          cm.bindProcessToNetwork(active);
           return;
         }
       }
