@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
   }
 
   @JavascriptInterface
-  public String getDeviceId() {
+  public String getAppDeviceId() {
     try {
       String aid = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
       if (aid == null || aid.trim().isEmpty()) aid = Build.BRAND + "-" + Build.MODEL + "-" + Build.BOARD;

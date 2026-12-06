@@ -736,7 +736,7 @@ window.addEventListener("scroll",()=>{
 },{passive:true});
 
 window.addEventListener("load",async()=>{
-  MY_DEVICE_ID=(window.AndroidBridge&&typeof window.AndroidBridge.getDeviceId==="function")?window.AndroidBridge.getDeviceId():"MZ-TEST-0001";
+  MY_DEVICE_ID=(window.AndroidBridge&&typeof window.AndroidBridge.getAppDeviceId==="function")?window.AndroidBridge.getAppDeviceId():"MZ-TEST-0001";
   $("myDevId").textContent=MY_DEVICE_ID;
   await syncCtrl();
   try{
