@@ -880,9 +880,22 @@ window.addEventListener("load",async()=>{
   };
 })();
 </script>
-<!--YZY_V13_FIX-->
+<!--YZY_FILMES_V15-->
+<style>
+.modal-filme .fi-desc.clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.ver-mais-btn{color:#f5b942;font-size:12px;font-weight:800;margin-top:8px;background:none;display:none}
+.ver-mais-btn.show{display:inline-block}
+</style>
 <script>
 (function(){
+  if(localStorage.getItem("yzy3_filmes_ver") !== "15"){
+    localStorage.removeItem("yzy3_filmes");
+    localStorage.setItem("yzy3_filmes_ver", "15");
+    filmes = [];
+    filmOffset = 0;
+    filmDone = false;
+  }
+
   function imgProxy(u){
     const s = String(u || "").trim();
     if(!s) return "";
@@ -892,34 +905,15 @@ window.addEventListener("load",async()=>{
     return s;
   }
 
-  function findFilmStream(r){
-    const d = r?.data || {};
-    for(const v of [
-      d.media_url, d.mediaUrl, d.video_url, d.videoUrl, d.play_url, d.playUrl,
-      d.stream_url, d.streamUrl, d.m3u8, d.m3u8_url, d.hls_url, d.mp4_url, d.url,
-      r?.media_url, r?.video_url, r?.stream_url, r?.url
-    ]){
-      if(typeof v === "string" && /^https?:\/\//i.test(v.trim())) return v.trim();
+  function fixMediaHost(u){
+    if(!u) return u;
+    try{
+      const o = new URL(u);
+      o.hostname = "free-media.movtv.co.mz";
+      return o.toString();
+    }catch(e){
+      return String(u).replace(/^https?:\/\/[^\/]+/, "https://free-media.movtv.co.mz");
     }
-    const scan = val => {
-      if(typeof val === "string"){
-        const t = val.trim();
-        return /^https?:\/\/.+\.(m3u8|mp4|mkv|ts)(?:$|[?#])/i.test(t) ? t : "";
-      }
-      if(Array.isArray(val)){
-        for(const x of val){ const f = scan(x); if(f) return f; }
-        return "";
-      }
-      if(val && typeof val === "object"){
-        for(const k of Object.keys(val)){
-          if(/thumb|poster|image|cover|logo|avatar|banner/i.test(k)) continue;
-          const f = scan(val[k]);
-          if(f) return f;
-        }
-      }
-      return "";
-    };
-    return scan(r);
   }
 
   renderChannels = function(){
@@ -946,6 +940,42 @@ window.addEventListener("load",async()=>{
       frag.appendChild(el);
     }
     g.appendChild(frag);
+  };
+
+  loadFilmes = async function(reset = false){
+    if(filmLoading || (!reset && filmDone)) return;
+    if(reset){ filmOffset = 0; filmDone = false; filmes = []; }
+    filmLoading = true;
+    if(activeSection === "filmes") $("loading").style.display = "block";
+    try{
+      const root = await fetchApi(FILMS_CONFIG, FILMS_ENDPOINT, {}, filmOffset, FILMS_LIMIT);
+      if(!enforceLicense()) return;
+      if(Number(root.code) !== 0) throw new Error(root.message || "Erro");
+      const lista = extractArr(root, ["films", "movies", "content", "items", "list"]);
+      if(!lista.length){
+        filmDone = true;
+        if(activeSection === "filmes") renderFilmes();
+        return;
+      }
+      const seen = new Set(filmes.map(f => String(f.id)));
+      for(const item of lista){
+        if(item.id != null && !seen.has(String(item.id))){
+          filmes.push(item);
+          seen.add(String(item.id));
+        }
+      }
+      filmOffset += lista.length;
+      if(lista.length < FILMS_LIMIT) filmDone = true;
+      saveLocalFilmes();
+      if(activeSection === "filmes") renderFilmes();
+    }catch(e){
+      if(activeSection === "filmes" && !filmes.length){
+        $("grid").innerHTML = '<div class="empty">Não foi possível carregar os filmes. Toque em Atualizar.</div>';
+      }
+    }finally{
+      filmLoading = false;
+      if(activeSection === "filmes") $("loading").style.display = "none";
+    }
   };
 
   renderFilmes = function(){
@@ -977,10 +1007,30 @@ window.addEventListener("load",async()=>{
     g.appendChild(frag);
   };
 
+  function ensureVerMaisBtn(){
+    let btn = $("verMaisBtn");
+    if(!btn){
+      btn = document.createElement("button");
+      btn.id = "verMaisBtn";
+      btn.className = "ver-mais-btn";
+      btn.textContent = "Ver mais";
+      btn.onclick = () => {
+        const d = $("detailDescription");
+        const exp = d.classList.toggle("clamped");
+        btn.textContent = exp ? "Ver mais" : "Ver menos";
+      };
+      $("detailDescription").insertAdjacentElement("afterend", btn);
+    }
+    return btn;
+  }
+
   openFilme = async function(id, f){
     if(!enforceLicense()) return;
-    $("modalFilme").classList.add("active");
+    const modal = $("modalFilme");
+    modal.classList.add("active");
+    modal.scrollTop = 0;
     document.body.style.overflow = "hidden";
+
     const t = cleanT(f.title || f.name);
     $("modalFilmeTitle").textContent = t;
     $("detailTitle").textContent = t;
@@ -988,21 +1038,25 @@ window.addEventListener("load",async()=>{
     $("detailMeta").textContent = "";
     $("detailCategories").textContent = "";
     $("detailActors").textContent = "";
-    $("detailDescription").textContent = "A carregar informações...";
+    const descEl = $("detailDescription");
+    descEl.textContent = "A carregar informações...";
+    descEl.classList.add("clamped");
+    const vmBtn = ensureVerMaisBtn();
+    vmBtn.classList.remove("show");
+    vmBtn.textContent = "Ver mais";
+
     currentVideoUrl = "";
     currentMovieTitle = t;
     $("downloadBtn").classList.add("hidden");
     $("exoFilmBtn").classList.add("hidden");
 
     const v = $("videoFilme");
-    v.pause(); v.removeAttribute("src"); v.style.display = "none";
+    v.pause(); v.removeAttribute("src"); v.load(); v.style.display = "none";
 
-    const posterSrc = imgProxy(getPoster(f));
     const pm = $("playerMessageFilme");
+    pm.style.padding = "34px 20px";
+    pm.innerHTML = '<div class="spinner"></div>A carregar filme...';
     pm.classList.add("show");
-    pm.style.padding = "22px 16px";
-    pm.innerHTML = (posterSrc ? `<img src="${posterSrc}" style="width:130px;height:190px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:12px" onerror="this.style.display='none'"><br>` : "")
-      + '<div class="spinner"></div>A preparar filme...';
 
     try{
       const root = await fetchApi(FILMS_CONFIG, DETAIL_ENDPOINT, { film_id: String(id) }, null, FILMS_LIMIT);
@@ -1020,59 +1074,42 @@ window.addEventListener("load",async()=>{
         $("detailMeta").textContent = mp.join("  •  ");
         const cats = m.category || m.categories || [], gs = [];
         if(Array.isArray(cats)) cats.forEach(c => { const n = typeof c === "string" ? c : (c?.title || c?.name || ""); if(n) gs.push(n); });
-        $("detailCategories").textContent = gs.length ? ("Gênero: " + gs.join(", ")) : "";
+        $("detailCategories").textContent = gs.length ? ("Género: " + gs.join(", ")) : "";
         const acts = m.actors || m.cast || [], an = [];
         if(Array.isArray(acts)) acts.slice(0, 10).forEach(a => { const n = typeof a === "string" ? a : (a?.title || a?.name || ""); if(n) an.push(n); });
         $("detailActors").textContent = an.length ? ("Elenco: " + an.join(", ")) : "";
-        const tmp = document.createElement("div"); tmp.innerHTML = m.description || m.brief || "";
-        $("detailDescription").textContent = (tmp.textContent || tmp.innerText || "").trim() || "Sinopse não disponível.";
 
-        let u = findFilmStream(root);
-        if(!u){
-          try{
-            const pr = await fetchApi(FILMS_CONFIG, "/partner/content/playFilm", { film_id: String(id) }, null, FILMS_LIMIT);
-            u = findFilmStream(pr);
-          }catch(e){}
-        }
-        const detailPoster = imgProxy(getPoster(m) || getPoster(f));
-        if(u){
-          currentVideoUrl = u;
-          $("exoFilmBtn").textContent = "▶ Assistir Filme Agora";
+        const tmp = document.createElement("div"); tmp.innerHTML = m.description || m.brief || "";
+        descEl.textContent = (tmp.textContent || tmp.innerText || "").trim() || "Sinopse não disponível.";
+        requestAnimationFrame(() => {
+          if(descEl.scrollHeight > descEl.clientHeight + 2) vmBtn.classList.add("show");
+        });
+
+        let mu = m.media_url || m.mediaUrl || m.video_url || m.videoUrl || "";
+        if(mu){
+          mu = fixMediaHost(mu);
+          currentVideoUrl = mu;
+          $("exoFilmBtn").textContent = "▶ Ecrã Inteiro";
           $("exoFilmBtn").classList.remove("hidden");
           $("downloadBtn").classList.remove("hidden");
-          pm.innerHTML = (detailPoster ? `<img src="${detailPoster}" style="width:140px;height:205px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:14px" onerror="this.style.display='none'"><br>` : "")
-            + '<button onclick="playFilmInExo()" style="padding:13px 28px;border-radius:12px;background:linear-gradient(135deg,#ff1744,#ff4d6d);color:#fff;font-weight:900;font-size:15px">▶ Assistir Filme Agora</button>';
+          pm.classList.remove("show");
+          v.style.display = "block";
+          v.src = mu;
+          v.load();
+          v.play().catch(() => {});
         } else {
-          pm.innerHTML = (detailPoster ? `<img src="${detailPoster}" style="width:130px;height:190px;object-fit:cover;border-radius:12px;border:1px solid #252e45;margin-bottom:10px" onerror="this.style.display='none'"><br>` : "")
-            + 'Vídeo indisponível na API.';
+          const msg = root?.message ? String(root.message).replace(/</g, "&lt;") : "Vídeo indisponível.";
+          pm.innerHTML = '<div style="color:#f5b942;font-weight:700">' + msg + '</div>';
         }
       } else {
-        $("detailDescription").textContent = "Informações não disponíveis.";
+        descEl.textContent = "Informações não disponíveis.";
         pm.innerHTML = "Vídeo indisponível.";
       }
     }catch(e){
-      $("detailDescription").textContent = "Erro ao carregar informações.";
+      descEl.textContent = "Erro ao carregar informações.";
       pm.innerHTML = "Erro ao carregar filme.";
       toast("Erro ao abrir filme.");
     }
-  };
-})();
-</script>
-<!--YZY_V14_FIX-->
-<script>
-(function(){
-  const _origOpenFilme = openFilme;
-  openFilme = async function(id, f){
-    await _origOpenFilme(id, f);
-    try{
-      const pm = $("playerMessageFilme");
-      if(pm && !currentVideoUrl && /indisponível/i.test(pm.textContent)){
-        const root = await fetchApi(FILMS_CONFIG, DETAIL_ENDPOINT, { film_id: String(id) }, null, FILMS_LIMIT);
-        if(root && root.message){
-          pm.innerHTML = '<div style="color:#f5b942;font-weight:700;padding:8px">' + String(root.message).replace(/</g,"&lt;") + '</div>';
-        }
-      }
-    }catch(e){}
   };
 })();
 </script>
