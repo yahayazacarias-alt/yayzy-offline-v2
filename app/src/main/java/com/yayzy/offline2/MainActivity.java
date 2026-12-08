@@ -3,16 +3,21 @@ package com.yayzy.offline2;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -30,7 +35,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
@@ -40,6 +49,11 @@ public class MainActivity extends Activity {
   private final ExecutorService netPool = Executors.newFixedThreadPool(4);
   private final ExecutorService imgPool = Executors.newFixedThreadPool(6);
   private File imgCacheDir;
+
+  private TextToSpeech tts;
+  private boolean ttsReady = false;
+  private boolean pendingWelcome = true;
+  private long lastWelcomeMs = 0L;
 
   private void bindCellularIfUnvalidated() {
     try {
@@ -58,11 +72,92 @@ public class MainActivity extends Activity {
     } catch (Exception ignored) {}
   }
 
+  private void initMaleVoice() {
+    tts = new TextToSpeech(this, status -> {
+      if (status != TextToSpeech.SUCCESS || tts == null) return;
+      try {
+        Locale[] locales = { new Locale("pt", "MZ"), new Locale("pt", "PT"), new Locale("pt", "BR"), new Locale("pt") };
+        for (Locale loc : locales) {
+          int res = tts.setLanguage(loc);
+          if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) break;
+        }
+        boolean foundMale = false;
+        Set<Voice> voices = tts.getVoices();
+        if (voices != null) {
+          Voice best = null;
+          for (Voice v : voices) {
+            if (v == null || v.getLocale() == null) continue;
+            if (!"pt".equalsIgnoreCase(v.getLocale().getLanguage())) continue;
+            String name = v.getName() != null ? v.getName().toLowerCase(Locale.US) : "";
+            boolean maleHint = (name.contains("male") && !name.contains("female"))
+              || name.contains("ptd") || name.contains("pte")
+              || name.contains("pmj") || name.contains("jmn")
+              || name.contains("homem") || name.contains("masc");
+            if (maleHint) {
+              if (best == null || !v.isNetworkConnectionRequired()) best = v;
+            }
+          }
+          if (best != null) {
+            tts.setVoice(best);
+            foundMale = true;
+          }
+        }
+        tts.setPitch(foundMale ? 0.86f : 0.72f);
+        tts.setSpeechRate(0.94f);
+        tts.setAudioAttributes(new AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build());
+        ttsReady = true;
+        if (pendingWelcome) {
+          pendingWelcome = false;
+          doSpeakWelcome();
+        }
+      } catch (Exception ignored) {}
+    });
+  }
+
+  private void doSpeakWelcome() {
+    if (!ttsReady || tts == null) { pendingWelcome = true; return; }
+    long now = System.currentTimeMillis();
+    if (now - lastWelcomeMs < 4500L) return;
+    lastWelcomeMs = now;
+    try {
+      tts.speak("Seja bem-vindo ao yayzy offline", TextToSpeech.QUEUE_FLUSH, null, "yzy_welcome");
+    } catch (Exception ignored) {}
+  }
+
+  @JavascriptInterface
+  public void speakWelcome() {
+    runOnUiThread(this::doSpeakWelcome);
+  }
+
+  @JavascriptInterface
+  public void speakText(final String text) {
+    runOnUiThread(() -> {
+      if (!ttsReady || tts == null || text == null || text.trim().isEmpty()) return;
+      try {
+        String safe = text.length() > 3500 ? text.substring(0, 3500) : text;
+        tts.speak(safe, TextToSpeech.QUEUE_FLUSH, null, "yzy_story");
+      } catch (Exception ignored) {}
+    });
+  }
+
+  @JavascriptInterface
+  public void stopSpeak() {
+    runOnUiThread(() -> {
+      if (tts != null) {
+        try { tts.stop(); } catch (Exception ignored) {}
+      }
+    });
+  }
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     System.setProperty("java.net.preferIPv4Stack", "true");
     bindCellularIfUnvalidated();
+    initMaleVoice();
 
     imgCacheDir = new File(getFilesDir(), "img_cache_v2");
     if (!imgCacheDir.exists()) imgCacheDir.mkdirs();
@@ -99,6 +194,19 @@ public class MainActivity extends Activity {
           return true;
         }
         return false;
+      }
+
+      @Override
+      public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        Uri uri = r.getUrl();
+        if (uri != null && "yayzy.local".equals(uri.getHost()) && "/historias.js".equals(uri.getPath())) {
+          try {
+            Map<String, String> hdrs = new HashMap<>();
+            hdrs.put("Access-Control-Allow-Origin", "*");
+            return new WebResourceResponse("application/javascript", "UTF-8", 200, "OK", hdrs, getAssets().open("historias.js"));
+          } catch (Exception ignored) {}
+        }
+        return super.shouldInterceptRequest(v, r);
       }
     });
 
@@ -274,6 +382,10 @@ public class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     super.onDestroy();
+    if (tts != null) {
+      try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {}
+      tts = null;
+    }
     netPool.shutdownNow();
     imgPool.shutdownNow();
   }
@@ -388,6 +500,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface
   public void playMovTv(String url, String title, String tvId, double expiresAtMs) {
     runOnUiThread(() -> {
+      if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
       Intent i = new Intent(MainActivity.this, PlayerActivity.class);
       i.putExtra("url", url);
       i.putExtra("title", title);

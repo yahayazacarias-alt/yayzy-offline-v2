@@ -70,10 +70,21 @@ public class PlayerActivity extends Activity {
     @Override
     public void run() {
       if (isFinishing() || isDestroyed()) return;
-      if (expiresAt > 0 && System.currentTimeMillis() >= expiresAt) {
-        Toast.makeText(PlayerActivity.this, "A sua chave expirou!", Toast.LENGTH_LONG).show();
-        finish();
-        return;
+      if (expiresAt > 0) {
+        long remMs = expiresAt - System.currentTimeMillis();
+        if (remMs <= 0) {
+          Toast.makeText(PlayerActivity.this, "A sua chave expirou!", Toast.LENGTH_LONG).show();
+          finish();
+          return;
+        }
+        if (!renewing && statusLabel != null) {
+          long s = remMs / 1000L;
+          long d = s / 86400L, h = (s % 86400L) / 3600L, m = (s % 3600L) / 60L, sec = s % 60L;
+          String cd = d > 0
+            ? String.format(Locale.US, "%dd %02d:%02d:%02d", d, h, m, sec)
+            : String.format(Locale.US, "%02d:%02d:%02d", h, m, sec);
+          statusLabel.setText((tvId.isEmpty() ? "FILME HD" : "AO VIVO") + " • ⏳ " + cd);
+        }
       }
       if (player != null && !tvId.isEmpty() && !renewing && errorBox.getVisibility() != View.VISIBLE) {
         if (player.getPlaybackState() == Player.STATE_BUFFERING) {

@@ -1248,5 +1248,469 @@ window.addEventListener("load",async()=>{
   };
 })();
 </script>
+<!--YZY_V17_UPGRADE-->
+<style>
+.nav-tabs{grid-template-columns:repeat(3,1fr)!important;gap:6px!important}
+.nav-tab{font-size:11.5px!important;padding:9px 4px!important}
+.cd-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:7px 12px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:11px;font-weight:800;color:#34d399}
+.cd-bar.warn{background:rgba(255,23,68,.16);border-color:rgba(255,23,68,.45);color:#ff6b81}
+.cd-bar .cd-clock{font-family:monospace;font-size:12px;letter-spacing:.6px;color:#fff}
+.live-key-cd{display:inline-block;margin-top:4px;font-family:monospace;font-size:11px;font-weight:800;color:#34d399;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);padding:2px 7px;border-radius:6px}
+.live-key-cd.warn{color:#ff6b81;background:rgba(255,23,68,.15);border-color:rgba(255,23,68,.4)}
+
+.story-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px;margin-bottom:4px;scrollbar-width:none}
+.story-chips::-webkit-scrollbar{display:none}
+.story-chip{flex:none;padding:7px 13px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:800}
+.story-chip.active{background:linear-gradient(135deg,#ff1744,#ff4d6d);color:#fff;border-color:transparent}
+
+.story-grid{display:grid!important;grid-template-columns:1fr!important;gap:11px!important}
+@media(min-width:680px){.story-grid{grid-template-columns:repeat(2,1fr)!important}}
+@media(min-width:1040px){.story-grid{grid-template-columns:repeat(3,1fr)!important}}
+
+.story-card{background:linear-gradient(145deg,var(--card),#0d1220);border:1px solid var(--line);border-radius:16px;padding:14px 15px;cursor:pointer;position:relative;transition:border-color .2s,transform .12s}
+.story-card:active{transform:scale(.98)}
+.story-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.story-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.story-tag{font-size:9.5px;font-weight:900;padding:3px 8px;border-radius:99px;letter-spacing:.4px}
+.story-tag.cat{background:rgba(255,23,68,.16);color:#ff6b81;border:1px solid rgba(255,23,68,.35)}
+.story-tag.tipo{background:rgba(245,185,66,.14);color:var(--gold);border:1px solid rgba(245,185,66,.35)}
+.story-tag.time{background:rgba(148,163,184,.12);color:#cbd5e1}
+.story-fav-btn{font-size:16px;background:none;padding:2px 4px}
+.story-title{font-size:15px;font-weight:900;color:#fff;line-height:1.3;margin-bottom:6px}
+.story-preview{font-size:12.5px;color:#94a3b8;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.story-more-btn{grid-column:1/-1;height:46px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:var(--gold);font-weight:800;font-size:13px;margin-top:6px}
+
+.story-modal{position:fixed;inset:0;z-index:970;background:#07090f;display:none;overflow-y:auto}
+.story-modal.active{display:block}
+.story-modal-head{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(7,9,15,.95);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.story-modal-title{flex:1;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-font-btn{padding:6px 10px;border-radius:9px;background:var(--card2);border:1px solid var(--line);color:#fff;font-size:11px;font-weight:800}
+.story-reader{max-width:740px;margin:0 auto;padding:20px 18px 60px}
+.story-reader h1{font-size:23px;font-weight:900;line-height:1.25;margin:10px 0 12px;color:#fff}
+.story-reader-body{color:#e2e8f0;line-height:1.85;white-space:pre-line;margin-top:14px}
+.story-reader-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}
+.story-reader-acts button{height:42px;border-radius:12px;font-weight:800;font-size:12px}
+.story-reader-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.story-reader-nav button{height:44px;border-radius:12px;font-weight:800;font-size:12.5px}
+</style>
+
+<div id="storyModal" class="story-modal">
+  <div class="story-modal-head">
+    <button class="close-ic" onclick="closeStoryModal()">×</button>
+    <div id="storyModalHeadTitle" class="story-modal-title">História</div>
+    <button class="story-font-btn" onclick="changeStoryFont(-1)">A-</button>
+    <button class="story-font-btn" onclick="changeStoryFont(1)">A+</button>
+  </div>
+  <div class="story-reader">
+    <div id="storyModalTags" class="story-tags"></div>
+    <h1 id="storyModalTitle"></h1>
+    <div id="storyModalBody" class="story-reader-body"></div>
+    <div class="story-reader-acts">
+      <button id="storySpeakBtn" class="btn-ghost" onclick="toggleSpeakStory()">🔊 Ouvir História</button>
+      <button id="storyFavModalBtn" class="btn-ghost" onclick="toggleCurrentStoryFav()">💘 Favoritar</button>
+      <button class="btn-green" style="grid-column:1/-1" onclick="shareCurrentStoryWA()">Partilhar no WhatsApp</button>
+    </div>
+    <div class="story-reader-nav">
+      <button class="btn-ghost" onclick="stepStory(-1)">← Anterior</button>
+      <button class="btn-accent" onclick="stepStory(1)">Próxima História →</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://yayzy.local/historias.js"></script>
+<script>
+(function(){
+  /* 1. INSERIR 3.ª ABA (HISTÓRIAS 💘) + BARRA DE CONTAGEM REGRESSIVA */
+  const nav = document.querySelector(".nav-tabs");
+  if(nav && !$("navHistorias")){
+    const bh = document.createElement("button");
+    bh.id = "navHistorias";
+    bh.className = "nav-tab";
+    bh.textContent = "Histórias 💘";
+    bh.onclick = () => switchSection("historias");
+    nav.appendChild(bh);
+  }
+  const hdrInner = document.querySelector(".header-inner");
+  if(hdrInner && !$("clientCountdownBar")){
+    const bar = document.createElement("div");
+    bar.id = "clientCountdownBar";
+    bar.className = "cd-bar hidden";
+    bar.innerHTML = '<span>⏳ Chave expira em:</span><span id="clientCdClock" class="cd-clock">--:--:--</span>';
+    hdrInner.appendChild(bar);
+  }
+  const gridEl = $("grid");
+  if(gridEl && !$("storyChips")){
+    const chips = document.createElement("div");
+    chips.id = "storyChips";
+    chips.className = "story-chips hidden";
+    gridEl.parentNode.insertBefore(chips, gridEl);
+  }
+
+  /* 2. CONTAGEM REGRESSIVA EXATA AO SEGUNDO */
+  function fmtCountdown(remMs){
+    if(remMs <= 0) return "00:00:00";
+    const total = Math.floor(remMs / 1000);
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = n => String(n).padStart(2, "0");
+    return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  function fmtCountdownFull(remMs){
+    if(remMs <= 0) return "Expirada";
+    const total = Math.floor(remMs / 1000);
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = n => String(n).padStart(2, "0");
+    return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+  }
+
+  updateLicenseBadge = function(own, exp){
+    const b = $("licBadge");
+    const bar = $("clientCountdownBar");
+    const clk = $("clientCdClock");
+    if(own){
+      b.textContent = "DONO";
+      b.className = "license-pill owner";
+      if(bar) bar.classList.add("hidden");
+      return;
+    }
+    if(!exp){
+      b.textContent = "VIP";
+      b.className = "license-pill";
+      if(bar) bar.classList.add("hidden");
+      return;
+    }
+    const rem = exp - getRealNow();
+    const isWarn = rem < 3600000;
+    b.textContent = "⏳ " + fmtCountdown(rem);
+    b.className = "license-pill" + (isWarn ? " warn" : "");
+    if(bar && clk){
+      bar.classList.remove("hidden");
+      bar.className = "cd-bar" + (isWarn ? " warn" : "");
+      clk.textContent = fmtCountdownFull(rem);
+    }
+  };
+
+  /* HISTÓRICO DO DONO COM CONTAGEM REGRESSIVA AO VIVO */
+  renderHist = function(){
+    const l = getHist(), b = $("keysHistoryList"), now = getRealNow(), bl = getCtrl();
+    $("histCount").textContent = l.length + " chave(s)";
+    $("ghTokenInput").value = localStorage.getItem("yzy3_gh_token") || "";
+    $("btnKillApp").textContent = (bl.app_ativo === false) ? "Reativar App" : "Matar App";
+    if(!l.length){
+      b.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:12px 0;text-align:center">Nenhuma chave gerada ainda.</div>';
+      return;
+    }
+    b.innerHTML = l.map((it, i) => {
+      const exp = it.expiresAt && now >= it.expiresAt;
+      const st = it.canceled
+        ? '<span class="st-tag st-bad">CANCELADA</span>'
+        : (exp ? '<span class="st-tag st-bad">EXPIRADA</span>' : '<span class="st-tag st-ok">ATIVA</span>');
+      let cdHtml = "";
+      if(!it.canceled && it.expiresAt && !exp){
+        const rem = it.expiresAt - now;
+        cdHtml = `<span class="live-key-cd${rem < 3600000 ? " warn" : ""}" data-exp="${it.expiresAt}">⏳ ${fmtCountdownFull(rem)}</span>`;
+      } else if(!it.canceled && !it.expiresAt){
+        cdHtml = `<span class="live-key-cd">♾ Vitalício</span>`;
+      }
+      return `<div class="key-item"><div class="key-item-top"><code>${it.code}</code>${st}</div><small>${it.note} • ${it.dev} • ${it.label} • Expira: ${fmtDateTime(it.expiresAt)}</small>${cdHtml}<div class="key-item-acts"><button class="copy-mini" onclick="copyText('${it.code}','Copiada!')">Copiar</button><button class="cancel-mini" onclick="cancelSingleKey(${i})">Fechar / Cancelar</button><button class="cancel-mini" onclick="blockClientDevice(${i})">Bloquear Aparelho</button></div></div>`;
+    }).join("");
+  };
+
+  function tickEverySecond(){
+    const now = getRealNow();
+    try{
+      const lic = JSON.parse(localStorage.getItem("yzy3_license") || "null");
+      if(lic && lic.v === 3 && !lic.owner){
+        if(lic.expiresAt && now >= lic.expiresAt){
+          closeStoryModal();
+          enforceLicense();
+          return;
+        }
+        updateLicenseBadge(false, lic.expiresAt);
+      }
+    }catch(e){}
+
+    if($("keysModal") && $("keysModal").classList.contains("active")){
+      let needReRender = false;
+      document.querySelectorAll(".live-key-cd[data-exp]").forEach(el => {
+        const expAt = Number(el.dataset.exp || "0");
+        const rem = expAt - now;
+        if(rem <= 0){ needReRender = true; }
+        else {
+          el.textContent = "⏳ " + fmtCountdownFull(rem);
+          el.classList.toggle("warn", rem < 3600000);
+        }
+      });
+      if(lastGen && lastGen.expiresAt){
+        const lp = $("lastKeyPlan");
+        const rem = lastGen.expiresAt - now;
+        if(lp) lp.textContent = `Aparelho: ${lastGen.dev} • ${lastGen.label} • ⏳ ${fmtCountdownFull(rem)}`;
+      }
+      if(needReRender) renderHist();
+    }
+  }
+  setInterval(tickEverySecond, 1000);
+
+  /* 3. VOZ MASCULINA AO ENTRAR NO APLICATIVO */
+  const _prevEnterApp = enterApp;
+  enterApp = function(own, plan, exp){
+    _prevEnterApp(own, plan, exp);
+    if(window.AndroidBridge && typeof window.AndroidBridge.speakWelcome === "function"){
+      window.AndroidBridge.speakWelcome();
+    }
+  };
+
+  const _prevKick = kickToLogin;
+  kickToLogin = function(msg){
+    closeStoryModal();
+    _prevKick(msg);
+  };
+
+  /* 4. SECÇÃO DE 300 HISTÓRIAS EMOCIONANTES DE YAYZY 💘 */
+  const STORY_CATS = [
+    ["Todas", "Todas"],
+    ["Romance", "Romance 💘"],
+    ["Emocionante", "Emocionante 😢"],
+    ["Superação", "Superação 🔥"],
+    ["Saudades", "Saudades 🌙"],
+    ["Reviravoltas", "Reviravoltas 🎭"],
+    ["Reflexão", "Reflexão ✨"],
+    ["Curta", "Curtas ⚡"],
+    ["Longa", "Longas 📖"],
+    ["Favoritas", "Favoritas ⭐"]
+  ];
+  let storyCat = "Todas";
+  let storyLimit = 30;
+  let storyFiltered = [];
+  let currentStoryIdx = -1;
+  let storySpeaking = false;
+  let storyFontSize = Number(localStorage.getItem("yzy3_story_font") || "15");
+
+  function getFavs(){
+    try{ return JSON.parse(localStorage.getItem("yzy3_story_favs") || "[]"); }catch(e){ return []; }
+  }
+  function saveFavs(arr){
+    try{ localStorage.setItem("yzy3_story_favs", JSON.stringify(arr)); }catch(e){}
+  }
+  function isFav(id){ return getFavs().includes(id); }
+  function toggleFavById(id){
+    let f = getFavs();
+    if(f.includes(id)) f = f.filter(x => x !== id);
+    else f.push(id);
+    saveFavs(f);
+    return f.includes(id);
+  }
+
+  function renderStoryChips(){
+    const w = $("storyChips");
+    if(!w) return;
+    w.innerHTML = STORY_CATS.map(([id, label]) =>
+      `<button class="story-chip${storyCat === id ? " active" : ""}" onclick="window.__pickStoryCat('${id}')">${label}</button>`
+    ).join("");
+  }
+
+  window.__pickStoryCat = function(c){
+    storyCat = c;
+    storyLimit = 30;
+    renderStoryChips();
+    renderStories();
+  };
+
+  function getAllStories(){
+    return Array.isArray(window.YAYZY_STORIES) ? window.YAYZY_STORIES : [];
+  }
+
+  window.renderStories = function(){
+    const g = $("grid");
+    const all = getAllStories();
+    const q = $("search").value.trim().toLowerCase();
+    const favs = getFavs();
+
+    storyFiltered = all.filter(st => {
+      if(storyCat === "Favoritas" && !favs.includes(st.id)) return false;
+      else if(storyCat === "Curta" && st.tipo !== "Curta") return false;
+      else if(storyCat === "Longa" && st.tipo !== "Longa") return false;
+      else if(!["Todas","Favoritas","Curta","Longa"].includes(storyCat) && st.cat !== storyCat) return false;
+      if(q){
+        const hay = (st.title + " " + st.body + " " + st.cat).toLowerCase();
+        if(!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    $("count").textContent = storyFiltered.length + (storyFiltered.length === 1 ? " história" : " histórias");
+    g.className = "grid story-grid";
+    g.innerHTML = "";
+
+    if(!all.length){
+      g.innerHTML = '<div class="empty">Ficheiro historias.js não encontrado no APK.</div>';
+      return;
+    }
+    if(!storyFiltered.length){
+      g.innerHTML = '<div class="empty">' + (storyCat === "Favoritas" ? "Ainda não guardaste nenhuma história favorita." : "Nenhuma história encontrada.") + '</div>';
+      return;
+    }
+
+    const slice = storyFiltered.slice(0, storyLimit);
+    const frag = document.createDocumentFragment();
+    slice.forEach((st, idx) => {
+      const card = document.createElement("article");
+      card.className = "story-card";
+      const fav = favs.includes(st.id);
+      card.innerHTML = `
+        <div class="story-card-top">
+          <div class="story-tags">
+            <span class="story-tag cat">${st.cat}</span>
+            <span class="story-tag tipo">${st.tipo}</span>
+            <span class="story-tag time">⏱ ${st.readTime}</span>
+          </div>
+          <button class="story-fav-btn" title="Favoritar">${fav ? "💘" : "🤍"}</button>
+        </div>
+        <div class="story-title">${st.id}. ${st.title}</div>
+        <div class="story-preview">${st.preview}</div>
+      `;
+      card.querySelector(".story-fav-btn").onclick = e => {
+        e.stopPropagation();
+        const nowFav = toggleFavById(st.id);
+        e.currentTarget.textContent = nowFav ? "💘" : "🤍";
+        toast(nowFav ? "Adicionada às favoritas!" : "Removida das favoritas.");
+        if(storyCat === "Favoritas") renderStories();
+      };
+      card.onclick = () => openStoryModal(idx);
+      frag.appendChild(card);
+    });
+
+    if(storyFiltered.length > storyLimit){
+      const more = document.createElement("button");
+      more.className = "story-more-btn";
+      more.textContent = `Carregar mais histórias (${slice.length} de ${storyFiltered.length})`;
+      more.onclick = () => { storyLimit += 40; renderStories(); };
+      frag.appendChild(more);
+    }
+    g.appendChild(frag);
+  };
+
+  window.openStoryModal = function(idx){
+    if(!enforceLicense()) return;
+    if(idx < 0 || idx >= storyFiltered.length) return;
+    currentStoryIdx = idx;
+    const st = storyFiltered[idx];
+    stopStoryVoice();
+    $("storyModalHeadTitle").textContent = `História #${st.id}`;
+    $("storyModalTags").innerHTML = `<span class="story-tag cat">${st.cat}</span><span class="story-tag tipo">${st.tipo}</span><span class="story-tag time">⏱ ${st.readTime}</span>`;
+    $("storyModalTitle").textContent = st.title;
+    const bodyEl = $("storyModalBody");
+    bodyEl.style.fontSize = storyFontSize + "px";
+    bodyEl.textContent = st.body;
+    $("storyFavModalBtn").textContent = isFav(st.id) ? "💘 Nos Favoritos" : "🤍 Favoritar";
+    const modal = $("storyModal");
+    modal.classList.add("active");
+    modal.scrollTop = 0;
+    document.body.style.overflow = "hidden";
+  };
+
+  function stopStoryVoice(){
+    storySpeaking = false;
+    const btn = $("storySpeakBtn");
+    if(btn) btn.textContent = "🔊 Ouvir História";
+    if(window.AndroidBridge && typeof window.AndroidBridge.stopSpeak === "function"){
+      window.AndroidBridge.stopSpeak();
+    }
+  }
+
+  window.toggleSpeakStory = function(){
+    const st = storyFiltered[currentStoryIdx];
+    if(!st) return;
+    if(storySpeaking){
+      stopStoryVoice();
+    } else {
+      storySpeaking = true;
+      $("storySpeakBtn").textContent = "⏹ Parar Voz";
+      if(window.AndroidBridge && typeof window.AndroidBridge.speakText === "function"){
+        window.AndroidBridge.speakText(st.title + ". " + st.body);
+      }
+    }
+  };
+
+  window.closeStoryModal = function(){
+    stopStoryVoice();
+    const m = $("storyModal");
+    if(m) m.classList.remove("active");
+    document.body.style.overflow = "";
+  };
+
+  window.changeStoryFont = function(delta){
+    storyFontSize = Math.max(12, Math.min(24, storyFontSize + delta));
+    localStorage.setItem("yzy3_story_font", String(storyFontSize));
+    $("storyModalBody").style.fontSize = storyFontSize + "px";
+  };
+
+  window.toggleCurrentStoryFav = function(){
+    const st = storyFiltered[currentStoryIdx];
+    if(!st) return;
+    const nowFav = toggleFavById(st.id);
+    $("storyFavModalBtn").textContent = nowFav ? "💘 Nos Favoritos" : "🤍 Favoritar";
+    toast(nowFav ? "Guardada nas favoritas!" : "Removida das favoritas.");
+    if(activeSection === "historias") renderStories();
+  };
+
+  window.stepStory = function(dir){
+    if(!storyFiltered.length) return;
+    const next = (currentStoryIdx + dir + storyFiltered.length) % storyFiltered.length;
+    openStoryModal(next);
+  };
+
+  window.shareCurrentStoryWA = function(){
+    const st = storyFiltered[currentStoryIdx];
+    if(!st) return;
+    const txt = `💘 *${st.title}*\n_(${st.cat} • História ${st.tipo} — yayzy offline)_\n\n${st.body}`;
+    window.location.href = "https://wa.me/?text=" + encodeURIComponent(txt);
+  };
+
+  /* INTEGRAR COM AS ABAS, PESQUISA E ATUALIZAR */
+  const _prevSwitch = switchSection;
+  switchSection = function(sec){
+    const chips = $("storyChips");
+    const nh = $("navHistorias");
+    if(sec === "historias"){
+      activeSection = "historias";
+      $("navTv").className = "nav-tab";
+      $("navFilmes").className = "nav-tab";
+      if(nh) nh.className = "nav-tab active";
+      $("search").placeholder = "Pesquisar nas 300 histórias de Yayzy...";
+      $("heroTitle").textContent = "Histórias de Yayzy 💘";
+      $("heroSub").textContent = "300 histórias emocionantes, longas e curtas — 100% offline";
+      $("loading").style.display = "none";
+      if(chips) chips.classList.remove("hidden");
+      renderStoryChips();
+      renderStories();
+      return;
+    }
+    if(nh) nh.className = "nav-tab";
+    if(chips) chips.classList.add("hidden");
+    $("grid").className = "grid";
+    _prevSwitch(sec);
+  };
+
+  const _prevRefresh = refreshAll;
+  refreshAll = function(){
+    if(activeSection === "historias"){ syncCtrl(); renderStories(); toast("300 histórias prontas offline!"); return; }
+    _prevRefresh();
+  };
+
+  $("search").addEventListener("input", () => {
+    if(activeSection === "historias"){ storyLimit = 30; renderStories(); }
+  });
+  $("clearSearch").addEventListener("click", () => {
+    if(activeSection === "historias"){ storyLimit = 30; renderStories(); }
+  });
+})();
+</script>
 </body>
 </html>
