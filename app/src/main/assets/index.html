@@ -1113,5 +1113,140 @@ window.addEventListener("load",async()=>{
   };
 })();
 </script>
+<!--YZY_IMG_V16-->
+<script>
+(function(){
+  let imgSeq = 0;
+  const imgPending = {};
+  const imgMemCache = new Map();
+
+  window.__imgDone = function(reqId, mime, b64){
+    const cb = imgPending[reqId];
+    if(!cb) return;
+    delete imgPending[reqId];
+    if(mime && b64) cb("data:" + mime + ";base64," + b64);
+    else cb("");
+  };
+
+  function requestNativeImg(url){
+    return new Promise(resolve => {
+      if(imgMemCache.has(url)){ resolve(imgMemCache.get(url)); return; }
+      if(!window.AndroidBridge || typeof window.AndroidBridge.fetchImageAsync !== "function"){
+        resolve(url);
+        return;
+      }
+      const id = "i" + (++imgSeq);
+      const timer = setTimeout(() => {
+        if(imgPending[id]){ delete imgPending[id]; resolve(""); }
+      }, 18000);
+      imgPending[id] = dataUri => {
+        clearTimeout(timer);
+        if(dataUri) imgMemCache.set(url, dataUri);
+        resolve(dataUri);
+      };
+      try{ window.AndroidBridge.fetchImageAsync(id, url); }
+      catch(e){ clearTimeout(timer); delete imgPending[id]; resolve(""); }
+    });
+  }
+
+  function applyPoster(imgEl, rawUrl, placeholderParent){
+    const u = String(rawUrl || "").trim();
+    if(!u){
+      if(placeholderParent) placeholderParent.innerHTML = '<div class="placeholder">Sem imagem</div>';
+      return;
+    }
+    if(imgMemCache.has(u)){
+      imgEl.src = imgMemCache.get(u);
+      imgEl.classList.add("loaded");
+      return;
+    }
+    requestNativeImg(u).then(dataUri => {
+      if(dataUri){
+        imgEl.onload = () => imgEl.classList.add("loaded");
+        imgEl.src = dataUri;
+        imgEl.classList.add("loaded");
+      } else if(placeholderParent){
+        placeholderParent.innerHTML = '<div class="placeholder">Sem imagem</div>';
+      }
+    });
+  }
+
+  const posterObs = ("IntersectionObserver" in window)
+    ? new IntersectionObserver((entries, obs) => {
+        entries.forEach(en => {
+          if(en.isIntersecting){
+            const el = en.target;
+            obs.unobserve(el);
+            applyPoster(el, el.dataset.imgUrl, el._phParent || null);
+          }
+        });
+      }, { rootMargin: "350px 0px" })
+    : null;
+
+  function queuePoster(imgEl, rawUrl, placeholderParent){
+    const u = String(rawUrl || "").trim();
+    if(!u){
+      if(placeholderParent) placeholderParent.innerHTML = '<div class="placeholder">Sem imagem</div>';
+      return;
+    }
+    if(imgMemCache.has(u)){
+      imgEl.src = imgMemCache.get(u);
+      imgEl.classList.add("loaded");
+      return;
+    }
+    imgEl.dataset.imgUrl = u;
+    imgEl._phParent = placeholderParent || null;
+    if(posterObs) posterObs.observe(imgEl);
+    else applyPoster(imgEl, u, placeholderParent);
+  }
+
+  renderChannels = function(){
+    const q = $("search").value.trim().toLowerCase(), g = $("grid");
+    const list = canais.filter(c => cleanT(c.title || c.name).toLowerCase().includes(q));
+    $("count").textContent = list.length + (list.length === 1 ? " canal" : " canais");
+    g.innerHTML = "";
+    if(!list.length){
+      g.innerHTML = '<div class="empty">' + (q ? "Nenhum canal encontrado." : "Nenhum canal disponível.") + '</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for(const ch of list){
+      const el = document.createElement("article"); el.className = "channel";
+      const p = document.createElement("div"); p.className = "poster";
+      const img = document.createElement("img"); img.decoding = "async";
+      const bd = document.createElement("span"); bd.className = "poster-badge"; bd.innerHTML = '<span class="live-dot"></span>AO VIVO';
+      p.append(img, bd);
+      const tt = document.createElement("div"); tt.className = "channel-title"; tt.textContent = cleanT(ch.title || ch.name);
+      el.append(p, tt); el.onclick = () => openChannel(ch);
+      frag.appendChild(el);
+      queuePoster(img, getPoster(ch), null);
+    }
+    g.appendChild(frag);
+  };
+
+  renderFilmes = function(){
+    const q = $("search").value.trim().toLowerCase(), g = $("grid");
+    const list = q ? filmes.filter(f => cleanT(f.title || f.name).toLowerCase().includes(q)) : filmes;
+    $("count").textContent = list.length + (list.length === 1 ? " filme" : " filmes");
+    g.innerHTML = "";
+    if(!list.length){
+      g.innerHTML = '<div class="empty">' + (q ? "Nenhum filme encontrado." : "A carregar filmes...") + '</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for(const f of list){
+      const div = document.createElement("article"); div.className = "filme";
+      const p = document.createElement("div"); p.className = "filme-poster";
+      const img = document.createElement("img"); img.decoding = "async";
+      p.appendChild(img);
+      const tt = document.createElement("div"); tt.className = "filme-title"; tt.textContent = cleanT(f.title || f.name);
+      div.append(p, tt); div.onclick = () => openFilme(f.id, f);
+      frag.appendChild(div);
+      queuePoster(img, getPoster(f), p);
+    }
+    g.appendChild(frag);
+  };
+})();
+</script>
 </body>
 </html>
