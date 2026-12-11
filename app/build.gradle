@@ -1,13 +1,19 @@
 plugins { id 'com.android.application' }
 android {
+    signingConfigs {
+        debug {
+            enableV1Signing true
+            enableV2Signing true
+        }
+    }
   namespace 'com.yayzy.offline2'
   compileSdk 34
   defaultConfig {
     applicationId "com.yayzy.offline2"
-    minSdk 24
+    minSdk 21
     targetSdk 34
-    versionCode 8
-    versionName "1.7"
+    versionCode 9
+    versionName "1.8"
   }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
