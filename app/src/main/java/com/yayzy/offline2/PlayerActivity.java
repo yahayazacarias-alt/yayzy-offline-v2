@@ -98,28 +98,33 @@ public class PlayerActivity extends Activity {
     }
   };
 
+  @SuppressWarnings("deprecation")
   private void bindCellularIfUnvalidated() {
     try {
       ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
       if (cm == null) return;
-      Network active = cm.getActiveNetwork();
-      if (active != null) {
-        NetworkCapabilities ac = cm.getNetworkCapabilities(active);
-        if (ac != null && ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-          cm.bindProcessToNetwork(null);
-          return;
+      if (android.os.Build.VERSION.SDK_INT >= 23) {
+        Network active = cm.getActiveNetwork();
+        if (active != null) {
+          NetworkCapabilities ac = cm.getNetworkCapabilities(active);
+          if (ac != null && ac.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+              && !ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+            cm.bindProcessToNetwork(active);
+            return;
+          }
         }
-      }
-      for (Network n : cm.getAllNetworks()) {
-        NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-        if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-            && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)) {
-          cm.bindProcessToNetwork(n);
-          return;
+        cm.bindProcessToNetwork(null);
+      } else {
+        for (Network n : cm.getAllNetworks()) {
+          NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+          if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+              && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            ConnectivityManager.setProcessDefaultNetwork(n);
+            return;
+          }
         }
+        ConnectivityManager.setProcessDefaultNetwork(null);
       }
-      cm.bindProcessToNetwork(null);
     } catch (Exception ignored) {}
   }
 

@@ -55,20 +55,33 @@ public class MainActivity extends Activity {
   private boolean pendingWelcome = true;
   private long lastWelcomeMs = 0L;
 
+  @SuppressWarnings("deprecation")
   private void bindCellularIfUnvalidated() {
     try {
       ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
       if (cm == null) return;
-      Network active = cm.getActiveNetwork();
-      if (active != null) {
-        NetworkCapabilities ac = cm.getNetworkCapabilities(active);
-        if (ac != null && ac.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-            && !ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-          cm.bindProcessToNetwork(active);
-          return;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        Network active = cm.getActiveNetwork();
+        if (active != null) {
+          NetworkCapabilities ac = cm.getNetworkCapabilities(active);
+          if (ac != null && ac.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+              && !ac.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+            cm.bindProcessToNetwork(active);
+            return;
+          }
         }
+        cm.bindProcessToNetwork(null);
+      } else {
+        for (Network n : cm.getAllNetworks()) {
+          NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+          if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+              && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            ConnectivityManager.setProcessDefaultNetwork(n);
+            return;
+          }
+        }
+        ConnectivityManager.setProcessDefaultNetwork(null);
       }
-      cm.bindProcessToNetwork(null);
     } catch (Exception ignored) {}
   }
 

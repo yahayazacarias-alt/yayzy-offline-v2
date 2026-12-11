@@ -2,6 +2,12 @@ plugins { id 'com.android.application' }
 android {
     signingConfigs {
         debug {
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+    signingConfigs {
+        debug {
             enableV1Signing true
             enableV2Signing true
         }
